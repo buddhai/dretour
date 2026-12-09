@@ -1,0 +1,29 @@
+{
+  "name": "드투어 DRÉTOUR",
+  "short_name": "드투어",
+  "description": "입어 본 드레스를 라인 도안에 남기고, 오늘 어느 샵으로 할지 고르는 드레스 투어 기록 앱.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "categories": ["lifestyle", "shopping"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

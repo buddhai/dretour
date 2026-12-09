@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140" width="512" height="512" role="img" aria-label="드투어">
+  <rect width="100" height="140" fill="#ffffff"/>
+  <g fill="none" stroke="#18181b" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 43 12 C 45 18.2 48 21.2 50 21.2 C 52 21.2 55 18.2 57 12 C 59.6 20 58 34 55.5 52 C 56.8 84 68 116 79 133 Q 50 136.4 21 133 C 32 116 43.2 84 44.5 52 C 42 34 40.4 20 43 12 Z"/>
+    <path d="M 45.2 13.2 Q 50 19.6 54.8 13.2"/>
+    <path d="M 44.5 51.6 Q 50 54.8 55.5 51.6"/>
+    <path d="M 26 130 Q 50 134 74 130"/>
+  </g>
+</svg>

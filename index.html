@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>드투어 DRÉTOUR · 오늘의 드레스 투어</title>
+<meta name="description" content="입어 본 드레스를 라인 도안에 남기고, 오늘 어느 샵으로 할지 고르는 드레스 투어 기록 앱.">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="드투어">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app"></div>
+<div id="modal-root" class="modal-root"></div>
+<div id="save-error" class="save-error" hidden>
+  <span>저장하지 못했어요. 입력은 그대로 있어요.</span>
+  <button type="button" data-act="retry-save">다시 시도</button>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
