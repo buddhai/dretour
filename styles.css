@@ -90,9 +90,15 @@ a{color:inherit}
 }
 .tour-empty-art{flex:1;min-height:0;width:auto;max-width:86%;object-fit:contain}
 .tour-empty p{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;flex:none}
-.tour-cta{margin-top:22px;flex:none}
-.tour-cta .btn{height:52px;font-size:15px;font-weight:700;border-radius:16px}
-.tour-foot{margin:14px 0 0;font-size:11px;line-height:1.5;color:var(--ink-4);text-align:center;letter-spacing:0;flex:none}
+.tour-cta{display:flex;justify-content:center;margin-top:6px;flex:none}
+.tour-cta .btn{
+  width:auto;height:38px;padding:0 14px;border-radius:10px;gap:3px;
+  background:transparent;color:var(--ink-2);
+  font-size:13px;font-weight:600;
+}
+.tour-cta .btn:active{background:var(--surface);color:var(--ink)}
+.tour-cta .chev{font-size:15px;margin-left:-1px}
+.tour-foot{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--ink-4);text-align:center;letter-spacing:0;flex:none}
 
 /* 버튼 */
 .btn{
