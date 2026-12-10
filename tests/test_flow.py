@@ -89,6 +89,13 @@ def main():
         def db():
             return page.evaluate("() => JSON.parse(localStorage.getItem('dretour.v1') || '{}')")
 
+        def footer_gap(sel):
+            """하단 요소의 아래쪽과 뷰포트 바닥 사이 간격(px)."""
+            box = page.locator(sel).bounding_box()
+            if not box:
+                return 9999
+            return round(page.evaluate("window.innerHeight") - (box["y"] + box["height"]))
+
         def draft_actions(shop_id):
             return page.evaluate("""(sid) => {
                 const raw = localStorage.getItem('dretour.v1.draft.' + sid);
@@ -120,6 +127,8 @@ def main():
               and page.inner_text(".tour-add") == "샵 추가하기"
               and page.locator(".screen .add-shop").count() == 0
               and page.locator('.screen input[type="text"]').count() == 0)
+        check("첫 화면: 빈 화면의 샵 추가하기도 화면 바닥(푸터)에 붙음",
+              footer_gap(".tour-actions") <= 28, footer_gap(".tour-actions"))
 
         # 1) 샵 추가하기 → 바텀시트 입력 → 추가
         page.click('[data-act="shop-sheet-open"]')
@@ -175,6 +184,11 @@ def main():
               and page.inner_text(".tour-add") == "샵 추가하기"
               and page.locator(".tour-add").bounding_box()["y"] > page.locator(".shop-list").bounding_box()["y"]
               and page.locator(".tour-add").bounding_box()["y"] < page.locator(".tour-cta").bounding_box()["y"])
+        check("첫 화면: 샵이 있어도 하단 버튼이 화면 바닥(푸터)에 붙음",
+              page.locator(".tour-actions").count() == 1
+              and 0 <= footer_gap(".tour-actions") <= 28
+              and page.locator(".tour-actions .tour-add").count() == 1
+              and page.locator(".tour-actions .tour-cta").count() == 1, footer_gap(".tour-actions"))
         check("첫 화면: 샵이 있어도 기기 저장 안내 없음", page.locator(".tour-foot").count() == 0
               and "이 기기에만" not in page.inner_text(".screen"))
 

@@ -525,10 +525,12 @@
 
     return '<div class="screen tour-screen">' +
       head + lead + list +
-      '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">샵 추가하기</button></div>' +
-      (shops.length
-        ? '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">샵 비교<span class="chev">›</span></button></div>'
-        : '') +
+      '<div class="tour-actions">' +
+        '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">샵 추가하기</button></div>' +
+        (shops.length
+          ? '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">샵 비교<span class="chev">›</span></button></div>'
+          : '') +
+      '</div>' +
       '</div>';
   }
 
