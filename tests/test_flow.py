@@ -105,9 +105,9 @@ def main():
 
         page.goto(BASE)
         page.wait_for_load_state("networkidle")
-        check("표지: 첫 진입 시 표지 + 카카오 로그인 UI 표시",
+        check("표지: 첫 진입 시 표지 + 3종 룩북 + 카카오 로그인 UI 표시",
               page.locator(".cover-screen").count() == 1
-              and page.locator(".cover-art").count() == 1
+              and page.locator(".cover-trio .cover-card").count() == 3
               and page.locator('[data-act="auth-kakao"]').count() == 1
               and page.locator('[data-act="auth-guest"]').count() == 1)
         page.screenshot(path=os.path.join(ROOT, "preview-cover.png"))
@@ -117,7 +117,7 @@ def main():
 
         first = page.inner_text(".screen")
         check("샵 목록: 카카오 시작 후 바로 샵 목록(투어 시작 버튼 없음)", page.locator(".screen #shop-name-input").count() == 0
-              and page.locator('[data-act="shop-sheet-open"]').count() == 1
+              and page.locator('[data-act="shop-sheet-open"]').count() == 2
               and page.locator('[data-act="start"]').count() == 0
               and page.locator('[data-act="resume"]').count() == 0)
         check("첫 화면: 헤더는 워드마크만", page.locator(".tourbar .wordmark").count() == 1
@@ -125,9 +125,9 @@ def main():
               and page.locator(".tourbar .topbar-title").count() == 0)
         check("첫 화면: 날짜·오늘/지난 투어 구분 없음", not any(x in first for x in ("오늘 투어", "지난 투어", "요일", "월 ", "투어 마치기")), first)
         check("첫 화면: 한 줄 헤더 카피", page.locator(".tour-lead").count() == 1
-              and "샵을 고르세요" in page.inner_text(".tour-lead"))
-        check("첫 화면: 빈 샵 목록 + 기기 저장 안내 문구 없음", page.locator(".tour-empty").count() == 1
-              and page.locator(".tour-empty-art").count() == 1
+              and "피팅을 기록하세요" in page.inner_text(".tour-lead"))
+        check("첫 화면: 빈 샵 목록(표지 드레스 박스 없이 추가 카드 + 빠른 샵 칩)", page.locator(".tour-empty-card").count() == 1
+              and page.locator(".quick-shop-chip").count() == 5
               and page.locator(".tour-foot").count() == 0
               and "이 기기에만" not in first
               and page.locator(".bottombar").count() == 0)
@@ -141,7 +141,7 @@ def main():
               footer_gap(".tour-actions") <= 28, footer_gap(".tour-actions"))
 
         # 1) 샵 추가하기 → 바텀시트 입력 → 추가
-        page.click('[data-act="shop-sheet-open"]')
+        page.click('.tour-add [data-act="shop-sheet-open"]')
         page.wait_for_selector(".sheet #shop-name-input")
         page.wait_for_timeout(250)
         check("샵 추가: 버튼을 누르면 아래에서 입력 시트가 열림", page.locator(".sheet").count() == 1
@@ -161,16 +161,16 @@ def main():
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
         check("샵 추가: ESC로 시트 닫힘", page.locator(".sheet").count() == 0
-              and page.locator('[data-act="shop-sheet-open"]').count() == 1)
+              and page.locator('[data-act="shop-sheet-open"]').count() == 2)
 
-        page.click('[data-act="shop-sheet-open"]')
+        page.click('.tour-add [data-act="shop-sheet-open"]')
         page.wait_for_selector(".sheet #shop-name-input")
         page.click("#modal-root .sheet-backdrop", position={"x": 8, "y": 8})
         page.wait_for_timeout(200)
         check("샵 추가: 배경을 누르면 시트 닫힘", page.locator(".sheet").count() == 0)
 
         # 1) 샵 이름을 넣으면 투어가 열리고 샵 카드까지 — 투어 시작 버튼 없이
-        page.click('[data-act="shop-sheet-open"]')
+        page.click('.tour-add [data-act="shop-sheet-open"]')
         page.wait_for_selector(".sheet #shop-name-input")
         page.fill("#shop-name-input", "메종 레브")
         page.click('[data-act="add-shop"]')

@@ -597,10 +597,14 @@
       '</header>' +
       '<div class="cover-copy">' +
         '<h1 class="cover-title">입어 본 드레스를<br>도안에 남기세요.</h1>' +
-        '<p class="cover-sub">샵별 피팅 스케치부터 견적·조건 비교까지</p>' +
+        '<p class="cover-sub">피팅 스케치부터 샵별 견적·조건 비교까지</p>' +
       '</div>' +
-      '<div class="cover-visual">' +
-        '<img class="cover-art" src="assets/card_aline.png" alt="드레스 라인 스케치" decoding="async">' +
+      '<div class="cover-visual" aria-hidden="true">' +
+        '<div class="cover-trio">' +
+          '<div class="cover-card is-left"><img src="assets/card_bell.png" alt="" decoding="async"><span>BELL</span></div>' +
+          '<div class="cover-card is-center"><img src="assets/card_aline.png" alt="" decoding="async"><span>A-LINE</span></div>' +
+          '<div class="cover-card is-right"><img src="assets/card_mermaid.png" alt="" decoding="async"><span>MERMAID</span></div>' +
+        '</div>' +
       '</div>' +
       '<div class="cover-actions">' +
         '<button type="button" class="btn btn-kakao" data-act="auth-kakao">' +
@@ -623,13 +627,24 @@
         (auth === 'kakao' ? '카카오' : '로그인') +
       '</button>' +
       '</header>';
-    var lead = '<h1 class="tour-lead">입어 본 드레스를 남기고,<br>샵을 고르세요.</h1>';
+    var lead = '<h1 class="tour-lead">방문할 샵을 담고,<br>피팅을 기록하세요.</h1>';
+    var quickNames = ['엘리자베스 럭스', '메종레브', '소유브라이덜', '아틀리에쿠', '로즈로사'];
+    var quickBtns = quickNames.map(function (qn) {
+      return '<button type="button" class="quick-shop-chip" data-act="quick-shop" data-name="' + esc(qn) + '">+ ' + esc(qn) + '</button>';
+    }).join('');
     var list = shops.length
       ? '<p class="tour-count">방문 샵 ' + shops.length + '곳</p>' +
         '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>'
-      : '<div class="tour-empty">' +
-          '<img class="tour-empty-art" src="assets/card_aline.png" alt="" decoding="async">' +
-          '<p>아직 방문한 샵이 없어요.</p>' +
+      : '<div class="tour-empty-wrap">' +
+          '<button type="button" class="tour-empty-card" data-act="shop-sheet-open">' +
+            '<span class="tour-empty-plus">+</span>' +
+            '<strong>첫 번째 드레스 샵 추가</strong>' +
+            '<span>샵 이름만 넣으면 바로 피팅 기록을 시작해요</span>' +
+          '</button>' +
+          '<div class="quick-shops">' +
+            '<p class="quick-shops-label">자주 가는 청담 샵 바로 담기</p>' +
+            '<div class="quick-shops-row">' + quickBtns + '</div>' +
+          '</div>' +
         '</div>';
 
     return '<div class="screen tour-screen">' +
@@ -2670,6 +2685,27 @@
         if (!getAuth()) setAuth('guest');
         go('#/tour');
         break;
+      case 'quick-shop': {
+        var qn = el.getAttribute('data-name');
+        var hit = null;
+        for (var qi = 0; qi < SHOP_DB.length; qi++) {
+          if (SHOP_DB[qi].name === qn) { hit = SHOP_DB[qi]; break; }
+        }
+        if (hit) {
+          ui.pickedMeta = hit;
+          var tour = ensureActiveTour();
+          var order = tour.shops.length + 1;
+          var ns = makeShop(hit.name, order, hit);
+          tour.shops.push(ns);
+          tour.updatedAt = nowIso();
+          saveNow();
+          ui.pickedMeta = null;
+          ui.justAddedId = ns.id;
+          render();
+          setTimeout(function () { ui.justAddedId = null; }, 1400);
+        }
+        break;
+      }
       case 'start': break;
       case 'resume': go('#/'); break;
       case 'add-shop': addShop(); break;

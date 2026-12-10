@@ -68,9 +68,9 @@ with sync_playwright() as p:
     page.wait_for_selector(".tour-screen")
     page.wait_for_timeout(300)
     check("첫 화면: 카카오 시작 후 샵 목록", page.locator(".screen #shop-name-input").count() == 0
-          and page.locator('[data-act="shop-sheet-open"]').count() == 1
+          and page.locator('[data-act="shop-sheet-open"]').count() == 2
           and page.locator('[data-act="start"]').count() == 0
-          and "샵을 고르세요" in page.inner_text(".tour-lead"))
+          and "피팅을 기록하세요" in page.inner_text(".tour-lead"))
     check("첫 화면: 인라인 입력창 없이 샵 추가하기 버튼 하나",
           page.inner_text(".tour-add") == "샵 추가하기"
           and page.locator(".screen input[type=\"text\"]").count() == 0)
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     print("saved", os.path.join(OUT, "dretour-live-v5.png"))
 
     # 샵 → 드레스 (샵 추가하기 시트로 입력)
-    page.click('[data-act="shop-sheet-open"]')
+    page.click('.tour-add [data-act="shop-sheet-open"]')
     page.wait_for_selector(".sheet #shop-name-input")
     page.wait_for_timeout(250)
     check("샵 추가: 시트가 열리고 이름 입력창에 자동 포커스",
