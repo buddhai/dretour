@@ -85,7 +85,8 @@
     var days = ['일', '월', '화', '수', '목', '금', '토'];
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + days[d.getDay()] + '요일';
   }
-  function pad2(n) { return String(n).padStart(2, '0'); }
+  /* 드레스 이름 — 현장에서 부르는 말 그대로 '1번 드레스' */
+  function dressName(n) { return n + '번 드레스'; }
   function parseMoney(v) {
     var n = String(v == null ? '' : v).replace(/[^0-9]/g, '');
     return n === '' ? null : parseInt(n, 10);
@@ -485,7 +486,7 @@
 
   /* ---------------------------------------------------------------- views */
   function homeArt() {
-    return '<img class="home-dress" src="assets/sketch_aline.png" alt="" width="104" height="143" decoding="async">';
+    return '<img class="home-dress" src="assets/sketch_aline.png" alt="" decoding="async">';
   }
 
   function viewHome() {
@@ -499,14 +500,17 @@
         '<h1>입어 본 드레스를<br>라인 도안에 남기고,<br>오늘 샵을 고릅니다.</h1>' +
       '</div>' +
       '<div class="home-art">' + homeArt() + '</div>' +
-      (tour ? '<div class="resume-card">' +
-        '<div class="kicker">이어 쓸 투어</div>' +
-        '<div class="resume-title">' + esc(fmtDate(tour.date)) + ' · ' + tour.shops.length + '곳</div>' +
-        '<div class="resume-sub">' + (dressCount ? '드레스 ' + dressCount + '벌 기록' : '아직 기록한 드레스는 없어요') + '</div>' +
-      '</div>' : '') +
+      (tour ? '<button class="resume-card" data-act="resume">' +
+        '<span class="resume-body">' +
+          '<span class="resume-kicker">이어 쓸 투어</span>' +
+          '<span class="resume-title">' + esc(fmtDate(tour.date)) + ' · ' + tour.shops.length + '곳</span>' +
+        '</span>' +
+        '<span class="resume-badge">' + (dressCount ? '드레스 ' + dressCount + '벌' : '기록 없음') + '</span>' +
+        '<span class="chev">›</span>' +
+      '</button>' : '') +
       '<div class="home-actions">' +
         '<button class="btn btn-primary" data-act="' + (tour ? 'resume' : 'start') + '">' + (tour ? '오늘 투어 이어서' : '투어 시작') + '</button>' +
-        '<button class="btn btn-quiet" data-act="go" data-href="#/past">지난 투어' + (past.length ? '<span class="count">' + past.length + '</span>' : '') + '</button>' +
+        '<button class="btn btn-quiet home-secondary" data-act="go" data-href="#/past">지난 투어' + (past.length ? '<span class="count">' + past.length + '</span>' : '') + '</button>' +
       '</div>' +
       '<p class="home-foot">이 기기에만 저장돼요.</p>' +
       '</div>';
@@ -565,7 +569,7 @@
       return '<button class="dress-row" data-act="go" data-href="#/fit/' + shop.id + '/' + d.id + '">' +
         (d.line ? '<canvas class="thumb thumb-sm" data-thumb-shop="' + shop.id + '" data-thumb-dress="' + d.id + '"></canvas>' : '<div class="thumb thumb-sm thumb--empty"><span>메모</span></div>') +
         '<div class="dress-body">' +
-          '<div class="dress-title">드레스 ' + pad2(d.number) +
+          '<div class="dress-title">' + dressName(d.number) +
             (d.fav ? '<span class="heart">' + SVG.heartFill + '</span>' : '') +
             (d.hold ? '<span class="mini-hold">보관 중</span>' : '') +
           '</div>' +
@@ -627,7 +631,7 @@
     return '<div class="fit-screen">' +
       '<header class="fit-top">' +
         '<button class="icon-btn" data-act="go" data-href="#/shop/' + shop.id + '" aria-label="뒤로">' + SVG.back + '</button>' +
-        '<div class="fit-title">' + esc(shop.name) + '<span class="dot">·</span>드레스 ' + pad2(activeFit.number) + '</div>' +
+        '<div class="fit-title">' + esc(shop.name) + '<span class="dot">·</span>' + dressName(activeFit.number) + '</div>' +
         '<button class="hold-pill' + (d.hold ? ' is-on' : '') + '" data-act="hold" aria-pressed="' + (!!d.hold) + '">' + (d.hold ? '보관 중' : '보관') + '</button>' +
         '<button class="heart-btn' + (d.fav ? ' is-on' : '') + '" data-act="fav" aria-label="찜" aria-pressed="' + (!!d.fav) + '">' + (d.fav ? SVG.heartFill : SVG.heart) + '</button>' +
       '</header>' +
@@ -779,7 +783,9 @@
       var isPick = shop.id === pick;
       var extra = dress && dress.extra != null ? dress.extra : shop.quote.extra;
       var rest = sortedDresses(shop).filter(function (d) { return !dress || d.id !== dress.id; });
-      var tags = dress ? dressTags(dress).slice(0, 3) : [];
+      var tags = dress
+        ? [dress.neckline, dress.fabric, dress.bolero, dress.condition].filter(Boolean).slice(0, 2)
+        : [];
 
       return '<article class="cmp-card' + (isPick ? ' is-pick' : '') + '" data-card="' + shop.id + '">' +
         '<div class="cmp-card-top">' +
@@ -789,19 +795,19 @@
         (dress && dress.line
           ? '<div class="cmp-art"><img class="cmp-img" src="assets/card_' + dress.line + '.png" alt="' + esc(LINE_LABEL[dress.line]) + ' 도안" decoding="async"></div>'
           : '<div class="cmp-art cmp-art--empty"><span>기록한 드레스가<br>아직 없어요</span></div>') +
-        '<div class="cmp-dress">' + (dress ? '드레스 ' + pad2(dress.number) + (dress.line ? '<span class="dot">·</span>' + LINE_LABEL[dress.line] : '') : '라인 미선택') +
+        '<div class="cmp-dress"><span class="cmp-dress-t">' + (dress ? dressName(dress.number) + (dress.line ? '<span class="dot">·</span>' + LINE_LABEL[dress.line] : '') : '라인 미선택') + '</span>' +
           (dress && dress.hold ? '<span class="mini-hold">보관 중</span>' : '') + '</div>' +
         (dress && dress.memo ? '<div class="cmp-memo">“' + esc(dress.memo) + '”</div>' : '<div class="cmp-memo cmp-memo--none">메모 없음</div>') +
         '<div class="cmp-price">' + won(shop.quote.base) +
           '<span class="extra">추가금 ' + won(extra) + '</span></div>' +
-        (tags.length ? '<div class="cmp-tags">' + tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '<div class="cmp-tags"></div>') +
+        (tags.length ? '<div class="cmp-tags">' + tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('<span class="cmp-sep">·</span>') + '</div>' : '<div class="cmp-tags"></div>') +
         '<div class="cmp-rows">' +
           '<div class="cmp-row"><span>혜택 마감</span><span class="val' + (dl.kind === 'passed' ? ' is-warn' : '') + '">' + esc(dl.label) + '</span></div>' +
           '<div class="cmp-row"><span>영업 종료</span><span class="val">' + esc(closeText(shop)) + '</span></div>' +
         '</div>' +
         (rest.length ? '<details class="details"><summary>다른 ' + rest.length + '벌</summary><div class="details-body">' +
           rest.map(function (d) {
-            return '<div class="r"><strong>' + pad2(d.number) + '</strong> ' + esc(d.line ? LINE_LABEL[d.line] : '라인 미선택') +
+            return '<div class="r"><strong>' + dressName(d.number) + '</strong> ' + esc(d.line ? LINE_LABEL[d.line] : '라인 미선택') +
               (d.memo ? '<br>“' + esc(d.memo) + '”' : '') + '</div>';
           }).join('') + '</div></details>' : '') +
         '<button class="cmp-pick' + (isPick ? ' is-on' : '') + '" data-act="pick" data-id="' + shop.id + '" aria-pressed="' + isPick + '">' +
@@ -812,7 +818,6 @@
     return '<div class="screen compare">' +
       topbar('샵 비교 · 오늘 투어', '#/tour', 'help') +
       banner +
-      '<p class="dateline">' + esc(fmtDate(tour.date)) + ' · ' + picked.length + '곳 비교' + (tour.status === 'done' ? ' · 지난 투어' : '') + '</p>' +
       pickChips +
       '<div class="cmp-cards' + (picked.length === 1 ? ' cmp-cards--one' : '') + '">' + picked.map(card).join('') + '</div>' +
       (shops.length < 2
@@ -846,7 +851,7 @@
       out.push('[' + s.name + ']');
       out.push('견적 ' + won(s.quote.base) +
         ' · 추가금 ' + won(d && d.extra != null ? d.extra : s.quote.extra));
-      if (d) out.push('드레스 ' + pad2(d.number) + (d.line ? ' · ' + LINE_LABEL[d.line] : ''));
+      if (d) out.push(dressName(d.number) + (d.line ? ' · ' + LINE_LABEL[d.line] : ''));
       if (d && d.memo) out.push('메모: ' + d.memo);
       out.push('혜택 마감 ' + dl.label + ' · 영업 종료 ' + closeText(s));
     });
@@ -867,7 +872,7 @@
     var ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
 
-    var FONT = '"Noto Sans CJK KR","Apple SD Gothic Neo","Pretendard",-apple-system,sans-serif';
+    var FONT = '"Pretendard Variable","Noto Sans CJK KR","Apple SD Gothic Neo","Pretendard",-apple-system,sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
@@ -952,7 +957,7 @@
       var ty = ay + ah + 34;
       ctx.fillStyle = '#52525b';
       ctx.font = '600 18px ' + FONT;
-      ctx.fillText(d ? '드레스 ' + pad2(d.number) + (d.line ? ' · ' + LINE_LABEL[d.line] : '') : '라인 미선택', ax, ty);
+      ctx.fillText(d ? dressName(d.number) + (d.line ? ' · ' + LINE_LABEL[d.line] : '') : '라인 미선택', ax, ty);
       ty += 44;
       ctx.fillStyle = '#18181b';
       ctx.font = '700 27px ' + FONT;
@@ -1035,6 +1040,7 @@
           '<div class="d">' + esc(fmtDate(t.date)) + '</div>' +
           '<div class="m">샵 ' + t.shops.length + '곳 · 드레스 ' + dc + '벌</div>' +
           '<div class="dec">' + esc(dec) + '</div>' +
+          '<span class="chev tour-chev">›</span>' +
           '</button>';
       }).join('') : '<div class="empty-card" style="margin-top:20px">아직 지난 투어가 없어요.</div>') +
       '</div>';
@@ -1052,7 +1058,7 @@
         return '<div class="dress-row dress-row--static">' +
           (d.line ? '<canvas class="thumb thumb-sm" data-thumb-shop="' + s.id + '" data-thumb-dress="' + d.id + '"></canvas>' : '<div class="thumb thumb-sm thumb--empty"><span>메모</span></div>') +
           '<div class="dress-body">' +
-            '<div class="dress-title">드레스 ' + pad2(d.number) + (d.fav ? '<span class="heart">' + SVG.heartFill + '</span>' : '') +
+            '<div class="dress-title">' + dressName(d.number) + (d.fav ? '<span class="heart">' + SVG.heartFill + '</span>' : '') +
               (d.hold ? '<span class="mini-hold">보관 중</span>' : '') + '</div>' +
             '<div class="dress-sub">' + esc(dressTags(d).join(' · ') || '라인 미선택') + '</div>' +
             (d.memo ? '<div class="dress-memo">' + esc(d.memo) + '</div>' : '') +
@@ -1102,7 +1108,7 @@
       if (!sketchImg[k]) {
         var im = new Image();
         im.decoding = 'async';
-        im.onload = function () { sketchImg[k] = im; repaintSketches(); };
+        im.onload = function () { sketchImg[k] = im; delete dressMaps[k]; repaintSketches(); };
         im.src = 'assets/sketch_' + k + '.png';
       }
       if (!chipImg[k]) {
@@ -1171,95 +1177,412 @@
     }
   }
 
+  /* ------------------------------------------------- 2.5D 도안 곡률 맵 */
+  /* 스케치를 작은 오프스크린 캔버스(120x160)에 한 번 그려 두고, 행마다 드레스
+     실루엣의 좌·우 경계와 주름 음영(알파 밀도)을 읽어 캐시한다.
+     좌표는 800x1100 도안 안의 0~1 정규 좌표. */
+  var MAP_W = 120, MAP_H = 160;
+  var dressMaps = {};        /* line -> { left, right, center, half, shade, top, bottom } */
+
+  function isNum(v) { return v === v; }
+
+  function hash01(x, y) {
+    var v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+
+  /* 알파 맵을 가로·세로로 번지게 해 '주름 골짜기(진한 곳)' 값을 만든다 */
+  function boxBlur(src, w, h, rad) {
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    var x, y, i, sum, n, k;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        sum = 0; n = 0;
+        for (i = -rad; i <= rad; i++) {
+          k = x + i;
+          if (k < 0 || k >= w) continue;
+          sum += src[y * w + k]; n++;
+        }
+        tmp[y * w + x] = n ? sum / n : 0;
+      }
+    }
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        sum = 0; n = 0;
+        for (i = -rad; i <= rad; i++) {
+          k = y + i;
+          if (k < 0 || k >= h) continue;
+          sum += tmp[k * w + x]; n++;
+        }
+        out[y * w + x] = n ? sum / n : 0;
+      }
+    }
+    return out;
+  }
+
+  function fillEdgeRows(arr, bad) {
+    for (var k = 0; k < bad.length; k++) {
+      var y = bad[k], up = -1, dn = -1, j;
+      for (j = y - 1; j >= 0; j--) if (isNum(arr[j])) { up = j; break; }
+      for (j = y + 1; j < MAP_H; j++) if (isNum(arr[j])) { dn = j; break; }
+      if (up >= 0 && dn >= 0 && dn > up) arr[y] = (arr[up] * (dn - y) + arr[dn] * (y - up)) / (dn - up);
+      else if (up >= 0) arr[y] = arr[up];
+      else if (dn >= 0) arr[y] = arr[dn];
+    }
+  }
+
+  function smoothEdge(arr) {
+    var copy = new Float32Array(MAP_H), y;
+    for (y = 0; y < MAP_H; y++) {
+      var a = arr[y > 0 ? y - 1 : y], b = arr[y], c = arr[y < MAP_H - 1 ? y + 1 : y];
+      copy[y] = (isNum(a) && isNum(b) && isNum(c)) ? a * 0.22 + b * 0.56 + c * 0.22 : b;
+    }
+    for (y = 0; y < MAP_H; y++) arr[y] = copy[y];
+  }
+
+  function buildDressMap(line) {
+    var im = sketchImg[line];
+    if (!im) return null;
+    var cv = document.createElement('canvas');
+    cv.width = MAP_W;
+    cv.height = MAP_H;
+    var g = cv.getContext('2d');
+    var data = null;
+    try {
+      g.drawImage(im, 0, 0, MAP_W, MAP_H);
+      data = g.getImageData(0, 0, MAP_W, MAP_H).data;
+    } catch (e) {
+      return null;
+    }
+    var ink = new Float32Array(MAP_W * MAP_H);
+    var x, y, i;
+    for (y = 0; y < MAP_H; y++) {
+      for (x = 0; x < MAP_W; x++) {
+        i = y * MAP_W + x;
+        ink[i] = data[i * 4 + 3] / 255;
+      }
+    }
+    /* 행마다 실루엣 좌·우 경계 (연한 해칭 점은 무시) */
+    var left = new Float32Array(MAP_H), right = new Float32Array(MAP_H), bad = [];
+    for (y = 0; y < MAP_H; y++) {
+      var l = -1, r = -1, sum = 0, a;
+      for (x = 0; x < MAP_W; x++) {
+        a = ink[y * MAP_W + x];
+        sum += a;
+        if (a > 0.17) { if (l < 0) l = x; r = x; }
+      }
+      if (sum < 0.6 || l < 0 || r - l < 6) {
+        left[y] = NaN; right[y] = NaN; bad.push(y);
+      } else {
+        left[y] = l; right[y] = r;
+      }
+    }
+    fillEdgeRows(left, bad);
+    fillEdgeRows(right, bad);
+    smoothEdge(left);
+    smoothEdge(right);
+    var center = new Float32Array(MAP_H), half = new Float32Array(MAP_H);
+    var top = -1, bottom = -1;
+    for (y = 0; y < MAP_H; y++) {
+      if (!isNum(left[y])) continue;
+      if (top < 0) top = y;
+      bottom = y;
+      center[y] = (left[y] + right[y]) / 2 / (MAP_W - 1);
+      half[y] = Math.max(2, (right[y] - left[y]) / 2) / (MAP_W - 1);
+    }
+    if (top < 0) return null;
+    /* 주름 음영 — 알파를 크게 번지게 한 값. 진한 곳이 골짜기 */
+    var shade = boxBlur(ink, MAP_W, MAP_H, 3);
+    var max = 0;
+    for (i = 0; i < shade.length; i++) if (shade[i] > max) max = shade[i];
+    if (max > 0) for (i = 0; i < shade.length; i++) shade[i] = Math.min(1, shade[i] / max * 1.35);
+    return { center: center, half: half, shade: shade, top: top, bottom: bottom };
+  }
+
+  function mapSample(map, u, v) {
+    var fy = v * (MAP_H - 1);
+    if (fy < map.top) fy = map.top;
+    if (fy > map.bottom) fy = map.bottom;
+    var y0 = Math.floor(fy), y1 = y0 < MAP_H - 1 ? y0 + 1 : y0, ty = fy - y0;
+    var c0 = map.center[y0], c1 = map.center[y1];
+    var h0 = map.half[y0], h1 = map.half[y1];
+    if (!isNum(c0)) c0 = isNum(c1) ? c1 : 0.5;
+    if (!isNum(c1)) c1 = c0;
+    if (!isNum(h0)) h0 = isNum(h1) ? h1 : 0.12;
+    if (!isNum(h1)) h1 = h0;
+    var cx = Math.round(u * (MAP_W - 1));
+    if (cx < 0) cx = 0; else if (cx > MAP_W - 1) cx = MAP_W - 1;
+    var cy = Math.round(fy);
+    return {
+      center: c0 + (c1 - c0) * ty,
+      half: h0 + (h1 - h0) * ty,
+      shade: map.shade[cy * MAP_W + cx]
+    };
+  }
+
+  /* 화면(w,h)에 놓인 도안의 곡률 정보 — 도안이 아직 없으면 null */
+  function warpFor(line, w, h, opts) {
+    if (!line) return null;
+    var map = dressMaps[line];
+    if (!map) {
+      if (!sketchImg[line]) return null;
+      map = buildDressMap(line);
+      if (!map) return null;
+      dressMaps[line] = map;
+    }
+    var t = frameOf(line, w, h, opts);
+    if (!t || !t.s) return null;
+    return { map: map, t: t, w: w, h: h };
+  }
+
+  /* 원통 곡률 + 주름 음영 보정 — 양옆으로 갈수록 y가 완만히 아래로 휜다 */
+  function warpPoint(wp, nx, ny) {
+    var px = nx * wp.w, py = ny * wp.h;
+    var t = wp.t;
+    var u = (px - t.ox) / (SKETCH_W * t.s);
+    var v = (py - t.oy) / (SKETCH_H * t.s);
+    if (v < -0.02 || v > 1.02 || u < -0.02 || u > 1.02) {
+      return { x: px, y: py, xr: 0, shade: 0, halfPx: 0 };
+    }
+    /* 드레스 위·아래 빈 곳에 그은 선은 휘지 않게 */
+    var vt = wp.map.top / (MAP_H - 1), vb = wp.map.bottom / (MAP_H - 1);
+    if (v < vt - 0.015 || v > vb + 0.02) {
+      return { x: px, y: py, xr: 0, shade: 0, halfPx: 0 };
+    }
+    var s = mapSample(wp.map, u, v);
+    var hw = Math.max(0.03, s.half);
+    var xr = (u - s.center) / hw;
+    if (xr > 1.2) xr = 1.2; else if (xr < -1.2) xr = -1.2;
+    var ax = Math.abs(xr);
+    var halfPx = hw * SKETCH_W * t.s;
+    var sag = halfPx * 0.094 * Math.pow(ax > 1 ? 1 : ax, 1.65);
+    if (ax > 1) sag *= Math.max(0, 1 - (ax - 1) * 2.4);
+    /* 주름 골짜기에서 미세하게 굴곡 */
+    var wrinkle = (s.shade - 0.33) * Math.min(2.6, 0.9 + halfPx * 0.028);
+    if (wrinkle > 2.4) wrinkle = 2.4; else if (wrinkle < -2.4) wrinkle = -2.4;
+    return { x: px, y: py + sag + wrinkle, xr: xr, shade: s.shade, halfPx: halfPx };
+  }
+
   /* 베일 — 도안 뒤에 깔리는 반투명 튈 */
   function paintVeil(ctx, w, h, line, opts) {
     if (!veilImg) return;
-    var t = frameOf(line, w, h, opts);
-    ctx.save();
-    ctx.globalAlpha = 0.34;
+    var frame = frameOf(line, w, h, opts);
     var box = (sketchMeta && sketchMeta[line] && sketchMeta[line].box) || [0, 0, 1, 1];
-    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
-    ctx.drawImage(veilImg,
-      t.ox + box[0] * dw - dw * 0.02, t.oy + box[1] * dh - dh * 0.02,
-      dw * 1.04, dh * 1.04);
+    var dw = SKETCH_W * frame.s, dh = SKETCH_H * frame.s;
+    var x0 = frame.ox + box[0] * dw, y0 = frame.oy + box[1] * dh;
+    var vw = box[2] * dw, vh = box[3] * dh;
+    ctx.save();
+    /* 한 겹은 살짝 비껴 겹쳐 튈이 두 겹인 느낌 */
+    ctx.globalAlpha = 0.30;
+    ctx.drawImage(veilImg, x0 - vw * 0.03, y0 - vh * 0.02, vw * 1.06, vh * 1.04);
+    ctx.globalAlpha = 0.14;
+    ctx.drawImage(veilImg, x0 + vw * 0.02, y0 + vh * 0.005, vw * 0.98, vh * 1.02);
+    ctx.globalAlpha = 1;
+    /* 어깨에서 흘러내리는 튈 주름 2~3가닥 */
+    var meta = sketchMeta && sketchMeta[line];
+    if (meta && meta.neck && meta.neck.length >= 4) {
+      var nk = meta.neck;
+      var vx = function (p) { return frame.ox + p[0] * SKETCH_W * frame.s; };
+      var vy = function (p) { return frame.oy + p[1] * SKETCH_H * frame.s; };
+      var sx = vx(nk[0]), sy = vy(nk[0]);
+      var ex = vx(nk[nk.length - 1]), ey = vy(nk[nk.length - 1]);
+      var reach = vh * 0.4;
+      var folds = [
+        { x: sx, y: sy, dx: -vw * 0.15, dy: reach },
+        { x: ex, y: ey, dx: vw * 0.16, dy: reach * 0.86 },
+        { x: (sx + ex) / 2, y: sy, dx: vw * 0.035, dy: reach * 0.52 }
+      ];
+      ctx.strokeStyle = 'rgba(116,116,122,0.15)';
+      ctx.lineWidth = Math.max(0.6, w * 0.0021);
+      ctx.lineCap = 'round';
+      for (var i = 0; i < folds.length; i++) {
+        var f = folds[i];
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.bezierCurveTo(f.x + f.dx * 0.3, f.y + f.dy * 0.34,
+          f.x + f.dx * 0.72, f.y + f.dy * 0.68, f.x + f.dx, f.y + f.dy);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 
-  /* 레이스 — 밑단·넥라인 윤곽을 따라 얇은 스캘럽과 점 자수 */
+  /* 레이스 — 밑단·넥라인 윤곽을 따라 이중 스캘럽과 보태니컬 자수 */
   function paintLace(ctx, w, h, line, opts) {
     var meta = sketchMeta && sketchMeta[line];
     if (!meta || !meta.hem || meta.hem.length < 2) return;
     var frame = frameOf(line, w, h, opts);
-    var PX = function (p) { return frame.ox + p[0] * SKETCH_W * frame.s; };
-    var PY = function (p) { return frame.oy + p[1] * SKETCH_H * frame.s; };
-    var r = Math.max(1.5, w * 0.0062);
-    var ink = 'rgba(88,88,92,.5)';
+    function PX(p) { return frame.ox + p[0] * SKETCH_W * frame.s; }
+    function PY(p) { return frame.oy + p[1] * SKETCH_H * frame.s; }
+    var base = Math.max(1.5, w * 0.006);
+    var lw = Math.max(0.55, w * 0.0014);
 
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = Math.max(0.65, w * 0.0017);
+    function poly(list) {
+      var out = [], i;
+      for (i = 0; i < list.length; i++) out.push({ x: PX(list[i]), y: PY(list[i]) });
+      return out;
+    }
 
-    function scallops(poly, rr, up) {
-      if (!poly || poly.length < 2) return;
-      var pts = poly.map(function (p) { return { x: PX(p), y: PY(p) }; });
-      var acc = 0, next = rr * 0.9, dir = up ? -1 : 1;
-      for (var i = 1; i < pts.length; i++) {
-        var a = pts[i - 1], b = pts[i];
-        var d = Math.hypot(b.x - a.x, b.y - a.y);
+    /* 스캘럽·피코·잎맥을 한 줄로 놓고, 자수 위치를 돌려준다 */
+    function run(pts, rr, weight) {
+      if (!pts || pts.length < 2) return null;
+      var i, cx = 0, cy = 0, A, B, dx, dy, d, tx, ty, nx, ny;
+      for (i = 0; i < pts.length; i++) { cx += pts[i].x; cy += pts[i].y; }
+      cx /= pts.length; cy /= pts.length;
+      var marks = [];
+      var step = rr * 1.5, acc = 0, next = step * 0.5;
+      for (i = 1; i < pts.length; i++) {
+        A = pts[i - 1]; B = pts[i];
+        dx = B.x - A.x; dy = B.y - A.y;
+        d = Math.hypot(dx, dy);
         if (!d) continue;
-        while (next <= acc + d) {
+        tx = dx / d; ty = dy / d;
+        nx = -ty; ny = tx;
+        if (nx * (cx - A.x) + ny * (cy - A.y) < 0) { nx = -nx; ny = -ny; }
+        var guard = 0;
+        while (next <= acc + d && guard++ < 200) {
           var k = (next - acc) / d;
-          var x = a.x + (b.x - a.x) * k;
-          var y = a.y + (b.y - a.y) * k;
-          ctx.beginPath();
-          if (dir > 0) ctx.arc(x, y - rr * 0.3, rr, 0.12 * Math.PI, 0.88 * Math.PI);
-          else ctx.arc(x, y + rr * 0.3, rr, 1.12 * Math.PI, 1.88 * Math.PI);
-          ctx.stroke();
-          next += rr * 1.5;
+          marks.push({ x: A.x + dx * k, y: A.y + dy * k, tx: tx, ty: ty, nx: nx, ny: ny });
+          next += step;
         }
         acc += d;
       }
+      if (!marks.length) return null;
+      function at(m, f, g) {
+        return { x: m.x + m.tx * f * rr + m.nx * g * rr, y: m.y + m.ty * f * rr + m.ny * g * rr };
+      }
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      /* 시침 점선 */
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = 'rgba(90,90,96,' + (0.32 * weight).toFixed(3) + ')';
+      ctx.setLineDash([rr * 0.26, rr * 0.72]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      /* 바깥 스캘럽 */
+      ctx.lineWidth = lw * 1.05;
+      ctx.strokeStyle = 'rgba(84,84,90,' + (0.5 * weight).toFixed(3) + ')';
+      for (i = 0; i < marks.length; i++) {
+        var m = marks[i];
+        var p0 = at(m, -0.86, 0), p1 = at(m, -0.5, -0.66);
+        var p2 = at(m, 0.5, -0.66), p3 = at(m, 0.86, 0);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+        ctx.stroke();
+      }
+      /* 안쪽 작은 스캘럽 — 반 박자 어긋나게 겹친 이중 엣지 */
+      ctx.lineWidth = lw * 0.9;
+      ctx.strokeStyle = 'rgba(92,92,98,' + (0.38 * weight).toFixed(3) + ')';
+      for (i = 0; i < marks.length - 1; i++) {
+        var m1 = marks[i], m2 = marks[i + 1];
+        var mid = {
+          x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2,
+          tx: m1.tx, ty: m1.ty, nx: m1.nx, ny: m1.ny
+        };
+        var q0 = at(mid, -0.52, 0.9), q1 = at(mid, -0.28, 0.4);
+        var q2 = at(mid, 0.28, 0.4), q3 = at(mid, 0.52, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(q0.x, q0.y);
+        ctx.bezierCurveTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y);
+        ctx.stroke();
+      }
+      /* 피코 — 이음매마다 작은 점 */
+      ctx.fillStyle = 'rgba(84,84,90,' + (0.4 * weight).toFixed(3) + ')';
+      for (i = 0; i < marks.length; i++) {
+        var pc = at(marks[i], 0, 0.14);
+        ctx.beginPath();
+        ctx.arc(pc.x, pc.y, Math.max(0.3, rr * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      /* 잎맥 자수 — 세 칸마다 안쪽으로 작은 잎 */
+      ctx.lineWidth = lw * 0.85;
+      ctx.strokeStyle = 'rgba(92,92,98,' + (0.4 * weight).toFixed(3) + ')';
+      for (i = 1; i < marks.length; i += 3) {
+        var L = marks[i];
+        var b0 = at(L, 0, 0.18), b1 = at(L, 0.15, 0.9);
+        var b2 = at(L, 0, 1.12), b3 = at(L, -0.15, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(b0.x, b0.y);
+        ctx.quadraticCurveTo(b1.x, b1.y, b2.x, b2.y);
+        ctx.quadraticCurveTo(b3.x, b3.y, b0.x, b0.y);
+        ctx.stroke();
+        var v0 = at(L, 0, 0.24), v1 = at(L, 0.02, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(v0.x, v0.y);
+        ctx.lineTo(v1.x, v1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return marks;
     }
 
-    scallops(meta.hem, r, false);
-    if (meta.neck && meta.neck.length >= 4) scallops(meta.neck, r * 0.8, true);
+    var hem = poly(meta.hem);
+    var marks = run(hem, base, 1);
+    if (meta.neck && meta.neck.length >= 4) run(poly(meta.neck), base * 0.72, 0.88);
 
-    /* 밑단 위 점 자수 한 줄 */
-    var pts = meta.hem.map(function (p) { return { x: PX(p), y: PY(p) }; });
-    ctx.beginPath();
-    ctx.setLineDash([r * 0.32, r * 0.9]);
-    for (var j = 0; j < pts.length; j++) {
-      var py = pts[j].y - r * 1.9;
-      if (j === 0) ctx.moveTo(pts[j].x, py); else ctx.lineTo(pts[j].x, py);
+    /* 밑단 꽃 — 스캘럽 안쪽에 얹는 보태니컬 자수 */
+    if (marks && marks.length > 6) {
+      var us = [0.12, 0.3, 0.48, 0.66, 0.84];
+      for (var j = 0; j < us.length; j++) {
+        var m = marks[Math.round(us[j] * (marks.length - 1))];
+        drawLineBlossom(ctx, m.x + m.nx * base * 0.55, m.y + m.ny * base * 0.55,
+          base * (1.35 + 0.3 * hash01(j, 2.2)), us[j] * 5.1, { xr: 0 });
+      }
     }
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    /* 밑단 꽃 세 송이 — 스케치 톤의 가는 선 */
-    [0.28, 0.52, 0.76].forEach(function (u) {
-      var at = Math.round(u * (pts.length - 1));
-      drawLineBlossom(ctx, pts[at].x, pts[at].y - r * 0.9, r * 1.55, u * 5.2);
-    });
-
-    ctx.restore();
   }
 
   /* 레이스 자수용 다섯 잎 꽃 — 채우지 않고 가는 선만 */
-  function drawLineBlossom(ctx, x, y, r, rot) {
+  function drawLineBlossom(ctx, x, y, r, rot, o) {
+    o = o || {};
+    var xr = o.xr || 0;
+    var ax = Math.abs(xr); if (ax > 1) ax = 1;
+    var sq = 1 - 0.3 * Math.pow(ax, 1.4);
+    var seed = hash01(x * 0.21 + 4.1, y * 0.17);
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    for (var i = 0; i < 5; i++) {
-      var a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      ctx.ellipse(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.36, r * 0.46, a + Math.PI / 2, 0, Math.PI * 2);
+    ctx.rotate(rot + xr * 0.18);
+    ctx.scale(sq, 1);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    var i, a, L, W;
+    for (i = 0; i < 5; i++) {
+      a = i * Math.PI * 2 / 5 - Math.PI / 2 + (hash01(i * 2.7 + seed, 1.3) - 0.5) * 0.22;
+      L = r * (0.86 + 0.18 * hash01(i * 1.6, seed * 3.1));
+      W = r * (0.25 + 0.07 * hash01(i * 3.7, 2.2));
+      ctx.save();
+      ctx.rotate(a);
+      ctx.strokeStyle = 'rgba(84,84,90,0.52)';
+      ctx.lineWidth = Math.max(0.42, r * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(W, L * 0.3, W * 0.72, L * 0.95, 0, L);
+      ctx.bezierCurveTo(-W * 0.72, L * 0.92, -W * 0.98, L * 0.3, 0, 0);
+      ctx.stroke();
+      /* 꽃잎 결 */
+      ctx.beginPath();
+      ctx.moveTo(0, L * 0.1);
+      ctx.quadraticCurveTo(W * 0.16, L * 0.5, 0, L * 0.8);
+      ctx.strokeStyle = 'rgba(96,96,102,0.26)';
+      ctx.lineWidth = Math.max(0.22, r * 0.026);
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.stroke();
+    /* 꽃술 */
+    ctx.fillStyle = 'rgba(88,88,94,0.48)';
+    for (i = 0; i < 6; i++) {
+      a = i * Math.PI / 3 + 0.3;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.13, Math.sin(a) * r * 0.13, Math.max(0.22, r * 0.042), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.13, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(88,88,92,.45)';
+    ctx.arc(0, 0, r * 0.065, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(88,88,94,0.45)';
     ctx.fill();
     ctx.restore();
   }
@@ -1269,70 +1592,260 @@
     return (v - Math.floor(v)) * Math.PI * 2;
   }
 
-  /* 꽃 도장 — 드레스 위에 얹는 작은 세피아 꽃 */
-  function drawFlower(ctx, x, y, r, rot) {
+  /* 꽃 자수 — 크로키 위에 얹은 여리여리한 5잎 잔꽃 아플리케.
+     꽃잎마다 길이·폭·각도를 어긋나게 두고, 면은 거의 비우고 가는 선으로만 */
+  function drawFlower(ctx, x, y, r, rot, o) {
+    o = o || {};
+    var xr = o.xr || 0;
+    var ax = Math.abs(xr); if (ax > 1) ax = 1;
+    /* 가장자리로 갈수록 가로 폭이 좁아지고 안쪽으로 살짝 기운다 */
+    var squeeze = 1 - 0.3 * Math.pow(ax, 1.45);
+    var seed = hash01(x * 0.37 + y * 0.11, x * 0.13 - y * 0.29);
+    var rr = r * (0.88 + 0.24 * seed);
+    var petalLine = Math.max(0.35, Math.min(0.55, rr * 0.095));
+    var veinLine = Math.max(0.2, Math.min(0.34, rr * 0.05));
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    for (var i = 0; i < 5; i++) {
-      var a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      ctx.ellipse(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.34, r * 0.45, a + Math.PI / 2, 0, Math.PI * 2);
+    ctx.rotate(rot + xr * 0.24);
+    ctx.scale(squeeze, 1 + (1 - squeeze) * 0.2);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    var i, a, L, W, w1, w2, w3;
+    /* 꽃잎 5장 — 끝은 둥근 타원이 아니라 살짝 물결치는 유기적 윤곽 */
+    for (i = 0; i < 5; i++) {
+      a = i * Math.PI * 2 / 5 - Math.PI / 2 + (hash01(i * 2.3 + seed, 7.1) - 0.5) * 0.34;
+      L = rr * (0.8 + 0.28 * hash01(i * 1.7 + seed, 3.3));
+      W = rr * (0.25 + 0.08 * hash01(i * 3.1, seed * 2.2));
+      w1 = (hash01(i * 1.3, 5.7) - 0.5) * 0.26;
+      w2 = (hash01(i * 4.1, seed + 2.9) - 0.5) * 0.22;
+      w3 = 0.05 + 0.1 * hash01(i * 2.7, 4.4);
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(W * (1 + w1), L * 0.17, W * (0.9 - w2), L * 0.64, W * 0.24, L * (0.92 + w3 * 0.5));
+      ctx.quadraticCurveTo(0, L * (0.86 - w3), -W * 0.26, L * (0.92 + w3 * 0.4));
+      ctx.bezierCurveTo(-W * (0.9 + w2), L * 0.62, -W * (1.02 - w1), L * 0.2, 0, 0);
+      ctx.fillStyle = 'rgba(120,120,128,0.035)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(74,74,82,0.44)';
+      ctx.lineWidth = petalLine;
+      ctx.stroke();
+      /* 꽃잎 안쪽 결선 1~2가닥 */
+      ctx.strokeStyle = 'rgba(96,96,104,0.2)';
+      ctx.lineWidth = veinLine;
+      ctx.beginPath();
+      ctx.moveTo(0, L * 0.14);
+      ctx.quadraticCurveTo(W * 0.18, L * 0.52, W * 0.03, L * 0.78);
+      ctx.stroke();
+      if (i % 2 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(W * 0.04, L * 0.16);
+        ctx.quadraticCurveTo(-W * 0.2, L * 0.5, -W * 0.05, L * 0.74);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.fillStyle = 'rgba(255,252,245,.55)';
-    ctx.fill();
-    ctx.lineWidth = Math.max(0.55, r * 0.13);
-    ctx.strokeStyle = 'rgba(92,92,96,.62)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.17, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(110,110,114,.6)';
-    ctx.fill();
+    /* 중심부 작은 점 수술 3~4개 */
+    var stamen = 3 + (seed > 0.52 ? 1 : 0);
+    var sr = Math.max(0.24, rr * 0.052);
+    for (i = 0; i < stamen; i++) {
+      a = i * Math.PI * 2 / stamen + 0.4 + 0.5 * hash01(i + seed, 1.9);
+      var dd = rr * (0.09 + 0.08 * hash01(i * 1.9, 2.4));
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * dd, Math.sin(a) * dd, sr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(86,86,94,0.36)';
+      ctx.fill();
+    }
+    /* 한쪽에 아주 작은 잎사귀 윤곽 1~2개 */
+    var leafR = rr * 0.6;
+    for (i = 0; i < 2; i++) {
+      if (i === 1 && seed < 0.42) break;
+      a = Math.PI * (i === 0 ? 0.7 : 0.36) + (hash01(i * 5.3, seed) - 0.5) * 0.26;
+      L = rr * (0.4 + 0.16 * hash01(i * 2.1, 1.7));
+      W = L * (0.26 + 0.08 * hash01(i * 3.3, 5.1));
+      ctx.save();
+      ctx.rotate(a);
+      ctx.translate(0, leafR);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(W, L * 0.44, L * 0.05, L);
+      ctx.quadraticCurveTo(-W * 0.94, L * 0.44, 0, 0);
+      ctx.strokeStyle = 'rgba(82,82,90,0.3)';
+      ctx.lineWidth = Math.max(0.28, petalLine * 0.85);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(L * 0.02, L * 0.08);
+      ctx.quadraticCurveTo(W * 0.3, L * 0.46, L * 0.05, L * 0.88);
+      ctx.strokeStyle = 'rgba(96,96,104,0.18)';
+      ctx.lineWidth = veinLine;
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   }
 
-  function drawBead(ctx, x, y, r) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(104,104,108,.88)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.34, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.fill();
+  /* 같은 크기의 진주는 그라데이션을 한 번만 만들어 쓴다 */
+  function beadGradient(ctx, rr) {
+    var key = (Math.round(rr * 4) / 4).toFixed(2);
+    var cache = ctx.__dretourBead;
+    if (!cache) { cache = {}; ctx.__dretourBead = cache; }
+    var g = cache[key];
+    if (g) return g;
+    var r = parseFloat(key);
+    if (r < 0.5) r = 0.5;
+    /* 반투명 화이트/실버 — 밝은 중심에서 외곽으로 옅게 풀린다 */
+    g = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.04, 0, 0, r * 1.06);
+    g.addColorStop(0, 'rgba(255,255,255,0.84)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0.68)');
+    g.addColorStop(0.8, 'rgba(178,178,188,0.28)');
+    g.addColorStop(1, 'rgba(110,110,120,0.16)');
+    cache[key] = g;
+    return g;
   }
 
+  /* 비즈 — 시드 비즈·진주처럼 가볍게. 전체 테두리 없이 우하단 호 그림자 + 좌상단 반짝임 */
+  function drawBead(ctx, x, y, r, o, idx) {
+    var xr = (o && o.xr) || 0;
+    var ax = Math.abs(xr); if (ax > 1) ax = 1;
+    var seed = hash01(x * 1.7, y * 2.3 + (idx || 0) * 0.61);
+    var rr = r * (0.84 + 0.36 * seed) * (1 - 0.26 * Math.pow(ax, 1.5));
+    if (rr < 0.5) rr = 0.5;
+    var ry = rr * (0.92 + 0.07 * seed);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(xr * 0.25);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rr, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = beadGradient(ctx, rr);
+    ctx.fill();
+    /* 우하단 120도 호에만 옅은 그림자 선 */
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rr * 0.96, ry * 0.96, 0, -0.06 * Math.PI, 0.61 * Math.PI);
+    ctx.strokeStyle = 'rgba(64,64,72,0.36)';
+    ctx.lineWidth = 0.35;
+    ctx.stroke();
+    /* 좌상단 작은 하이라이트 */
+    ctx.beginPath();
+    ctx.ellipse(-rr * 0.3, -ry * 0.32, rr * 0.29, ry * 0.25, -0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fill();
+    /* 큰 비즈 일부에만 아주 가느다란 반짝임 */
+    if (rr > 1.3 && seed > 0.62) {
+      var gx = -rr * 0.26, gy = -ry * 0.3, gs = rr * (0.46 + 0.18 * seed);
+      ctx.beginPath();
+      ctx.moveTo(gx - gs, gy + rr * 0.06);
+      ctx.lineTo(gx + gs * 0.7, gy - rr * 0.04);
+      ctx.moveTo(gx + rr * 0.02, gy - gs * 0.72);
+      ctx.lineTo(gx - rr * 0.02, gy + gs * 0.4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+      ctx.lineWidth = 0.22;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* 펜 — 중점 스무딩 + 시작·끝 테이퍼링 (좌표는 이미 2.5D 보정됨) */
   function strokePolyline(ctx, pts, w) {
     if (!pts.length) return;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    if (pts.length === 1) {
-      ctx.lineTo(pts[0].x + 0.1, pts[0].y);
-    } else {
-      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-    }
-    ctx.lineWidth = w;
-    ctx.strokeStyle = 'rgba(58,58,62,.74)';
+    var n = pts.length, i;
+    ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.stroke();
+    if (n === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, Math.max(0.45, w * 0.5), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(58,58,66,0.5)';
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    /* 아주 긴 획은 점을 솎아 — 손끝이 끌리는 동안 버벅이지 않게 */
+    if (n > 120) {
+      var thin = [], step = Math.ceil(n / 120);
+      for (i = 0; i < n; i += step) thin.push(pts[i]);
+      if (thin[thin.length - 1] !== pts[n - 1]) thin.push(pts[n - 1]);
+      pts = thin;
+      n = pts.length;
+    }
+    if (n === 2) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.lineWidth = w * 0.9;
+      ctx.strokeStyle = 'rgba(58,58,66,0.52)';
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    /* 중점 스무딩 세그먼트 */
+    var segs = [], cur = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    for (i = 1; i < n - 1; i++) {
+      var e = { x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 };
+      segs.push({ from: cur, c: pts[i], to: e, shade: pts[i].shade || 0 });
+      cur = e;
+    }
+    segs.push({ from: cur, c: pts[n - 1], to: pts[n - 1], shade: pts[n - 1].shade || 0 });
+    var m = segs.length;
+    /* 시작·끝 15% 구간을 0.45배까지 떨어뜨려 손으로 그은 펜선 느낌 */
+    var tp = Math.max(1, Math.round(m * 0.15));
+    function taper(k) {
+      if (k < tp) return 0.45 + 0.55 * (k / tp);
+      if (k > m - 1 - tp) return 0.45 + 0.55 * ((m - 1 - k) / tp);
+      return 1;
+    }
+    /* 굵기가 바뀌는 지점을 20여 곳으로 묶어 이음매(겹친 캡)가 보이지 않게 */
+    var chunk = Math.max(2, Math.ceil(m / 26)), j, kEnd;
+    for (i = 0; i < m; i += chunk) {
+      kEnd = Math.min(m, i + chunk);
+      var shade = 0;
+      for (j = i; j < kEnd; j++) shade += segs[j].shade;
+      shade /= (kEnd - i);
+      ctx.beginPath();
+      ctx.moveTo(segs[i].from.x, segs[i].from.y);
+      for (j = i; j < kEnd; j++) {
+        ctx.quadraticCurveTo(segs[j].c.x, segs[j].c.y, segs[j].to.x, segs[j].to.y);
+      }
+      ctx.lineWidth = Math.max(0.35, w * taper((i + kEnd - 1) / 2) * (0.94 + 0.18 * shade));
+      ctx.strokeStyle = 'rgba(58,58,66,0.56)';
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function paintInk(ctx, w, h, actions, opts) {
-    if (!opts || opts.clear !== false) ctx.clearRect(0, 0, w, h);
-    var flowerR = Math.max(4.2, w * 0.018);
-    var beadR = Math.max(1.4, w * 0.0062);
-    var penW = Math.max(1.2, w * 0.0042);
-    (actions || []).forEach(function (a) {
-      var pts = (a.pts || []).map(function (p) { return { x: p.x * w, y: p.y * h }; });
+    opts = opts || {};
+    if (opts.clear !== false) ctx.clearRect(0, 0, w, h);
+    var flowerR = Math.max(opts.thumb ? 1.8 : 3.4, w * 0.0125);
+    var beadR = Math.max(opts.thumb ? 0.65 : 0.95, w * 0.0042);
+    var penW = Math.max(opts.thumb ? 0.55 : 0.85, w * 0.0023);
+    /* 썸네일은 작은 칩 도안을 쓰므로 곡률 좌표를 건너뛴다 */
+    var wp = (opts.line && !opts.thumb) ? warpFor(opts.line, w, h, opts) : null;
+    var list = actions || [];
+    for (var n = 0; n < list.length; n++) {
+      var a = list[n], raw = a.pts || [], pts = [], i, p;
+      for (i = 0; i < raw.length; i++) {
+        if (wp) {
+          pts.push(warpPoint(wp, raw[i].x, raw[i].y));
+        } else {
+          pts.push({ x: raw[i].x * w, y: raw[i].y * h, xr: 0, shade: 0, halfPx: 0 });
+        }
+      }
       if (a.tool === 'flower') {
-        pts.forEach(function (p) { drawFlower(ctx, p.x, p.y, flowerR, hashRot(p.x, p.y)); });
+        for (i = 0; i < pts.length; i++) {
+          p = pts[i];
+          drawFlower(ctx, p.x, p.y, flowerR, hashRot(raw[i].x * w, raw[i].y * h), p);
+        }
       } else if (a.tool === 'bead') {
-        pts.forEach(function (p) { drawBead(ctx, p.x, p.y, beadR); });
+        for (i = 0; i < pts.length; i++) {
+          p = pts[i];
+          drawBead(ctx, p.x, p.y, beadR, p, i);
+        }
       } else if (a.tool === 'pen') {
         strokePolyline(ctx, pts, penW);
       }
-    });
+    }
   }
 
   function paintSceneBase(ctx, w, h, dress, opts) {
@@ -1362,7 +1875,8 @@
       var ctx = sizeCanvas(cv, w, h);
       ctx.clearRect(0, 0, w, h);
       paintSceneBase(ctx, w, h, dress, { thumb: true });
-      paintInk(ctx, w, h, (dress && dress.drawing.actions) || [], { clear: false });
+      paintInk(ctx, w, h, (dress && dress.drawing.actions) || [],
+        { clear: false, line: dress && dress.line, thumb: true });
     }
   }
 
@@ -1377,6 +1891,7 @@
     if (!w || !h) return;
     var ctx = sizeCanvas(base, w, h);
     paintSceneBase(ctx, w, h, activeFit.data);
+    drawInkLayer();
   }
 
   /* ------------------------------------------------------------ fit canvas */
@@ -1386,7 +1901,8 @@
     var ctx = ink.getContext('2d');
     var dpr = Math.min(window.devicePixelRatio || 1, 3);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintInk(ctx, ink.clientWidth, ink.clientHeight, activeFit.data.actions);
+    paintInk(ctx, ink.clientWidth, ink.clientHeight, activeFit.data.actions,
+      { line: activeFit.data.line });
   }
 
   function refreshToolbar() {
@@ -1414,7 +1930,7 @@
       var ctxB = sizeCanvas(base, w, h);
       paintSceneBase(ctxB, w, h, activeFit.data);
       var ctxI = sizeCanvas(ink, w, h);
-      paintInk(ctxI, w, h, activeFit.data.actions);
+      paintInk(ctxI, w, h, activeFit.data.actions, { line: activeFit.data.line });
     }
     paintAll();
 
@@ -1460,7 +1976,8 @@
         drawInkLayer();
         return;
       }
-      var gap = cur.tool === 'flower' ? Math.max(16, r.width * 0.058) : Math.max(7, r.width * 0.025);
+      /* 꽃은 잔꽃 크기에 맞춰 촘촘하게, 비즈는 실에 꿴 시드 비즈처럼 붙여 */
+      var gap = cur.tool === 'flower' ? Math.max(12, r.width * 0.045) : Math.max(3.8, r.width * 0.0122);
       var guard = 0;
       var changed = false;
       while (guard++ < 400) {
@@ -1544,7 +2061,7 @@
       '<div class="sheet" role="dialog" aria-modal="true" aria-label="상세 기록">' +
         '<div class="sheet-grip"></div>' +
         '<div class="sheet-head">' +
-          '<span class="sheet-title">드레스 ' + pad2(activeFit.number) + ' 상세 기록</span>' +
+          '<span class="sheet-title">' + dressName(activeFit.number) + ' 상세 기록</span>' +
           '<button class="sheet-x" data-act="sheet-close" aria-label="닫기">닫기</button>' +
         '</div>' +
         '<div class="sheet-body">' +
@@ -1820,6 +2337,16 @@
   function actSaveSummary() {
     var pair = compareShopsForSummary();
     if (!pair.tour || !pair.shops.length) { toast('비교할 샵이 아직 없어요.'); return; }
+    /* 캔버스는 문서에 이미 쓰인 폰트만 그릴 수 있으므로, 폰트 준비를 기다린 뒤 그린다 */
+    var ready = document.fonts && document.fonts.ready;
+    if (ready && typeof ready.then === 'function') {
+      ready.then(function () { saveSummaryCanvas(pair); }, function () { saveSummaryCanvas(pair); });
+    } else {
+      saveSummaryCanvas(pair);
+    }
+  }
+
+  function saveSummaryCanvas(pair) {
     var canvas;
     try {
       canvas = buildSummaryCanvas(pair.tour, pair.shops);
