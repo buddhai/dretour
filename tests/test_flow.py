@@ -2,7 +2,7 @@
 """드투어 DRÉTOUR — 390x844 모바일 뷰포트 동작 검증 (Playwright, headless Chromium).
 
 검증 흐름
-  1) 첫 화면이 바로 샵 목록 — 샵 이름 입력하면 투어가 자동으로 열리고 샵 카드 생성
+  1) 첫 화면이 바로 샵 목록 — '샵 추가하기' 버튼 → 바텀시트 입력 → 샵 카드 생성
   2) 피팅: 라인 선택 전 도안 없음 → 6종 라인 → 도안 표시
   3) 그리기: 꽃 탭·드래그·길게 누르기(중복 없음) → 되돌리기 → 전부 지우기(확인)
   4) 레이스·베일 토글, 빠른 메모·추가금, 상세 시트(넥라인/볼레로/소재/상태/조명/홀딩 사유)
@@ -99,7 +99,8 @@ def main():
         page.goto(BASE)
         page.wait_for_load_state("networkidle")
         first = page.inner_text(".screen")
-        check("첫 화면: 바로 샵 목록(투어 시작 버튼 없음)", page.locator("#shop-name-input").count() == 1
+        check("첫 화면: 바로 샵 목록(투어 시작 버튼 없음)", page.locator(".screen #shop-name-input").count() == 0
+              and page.locator('[data-act="shop-sheet-open"]').count() == 1
               and page.locator('[data-act="start"]').count() == 0
               and page.locator('[data-act="resume"]').count() == 0)
         check("첫 화면: 헤더는 워드마크만", page.locator(".tourbar .wordmark").count() == 1
@@ -114,10 +115,49 @@ def main():
               and "이 기기에만" not in first
               and page.locator(".bottombar").count() == 0)
 
+        check("첫 화면: 샵 추가하기 버튼 하나 — 인라인 입력창·추가 버튼 없음",
+              page.locator(".tour-add .btn").count() == 1
+              and page.inner_text(".tour-add") == "샵 추가하기"
+              and page.locator(".screen .add-shop").count() == 0
+              and page.locator('.screen input[type="text"]').count() == 0)
+
+        # 1) 샵 추가하기 → 바텀시트 입력 → 추가
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.wait_for_timeout(250)
+        check("샵 추가: 버튼을 누르면 아래에서 입력 시트가 열림", page.locator(".sheet").count() == 1
+              and page.locator("#modal-root .sheet-backdrop").count() == 1
+              and page.inner_text(".sheet .sheet-title") == "샵 추가하기")
+        check("샵 추가: 시트가 열리면 이름 입력창에 자동 포커스",
+              page.evaluate("() => document.activeElement && document.activeElement.id") == "shop-name-input")
+        check("샵 추가: 입력창은 시트 안에만 있고 화면 본문에는 없음",
+              page.locator(".sheet #shop-name-input").count() == 1
+              and page.locator(".screen #shop-name-input").count() == 0)
+
+        page.click('[data-act="add-shop"]')
+        page.wait_for_timeout(200)
+        check("샵 추가: 빈 이름이면 추가하지 않고 시트 유지", db().get("tours", []) == []
+              and page.locator(".sheet").count() == 1 and "비어 있어요" in page.inner_text("#toast"), db().get("tours"))
+
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        check("샵 추가: ESC로 시트 닫힘", page.locator(".sheet").count() == 0
+              and page.locator('[data-act="shop-sheet-open"]').count() == 1)
+
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.click("#modal-root .sheet-backdrop", position={"x": 8, "y": 8})
+        page.wait_for_timeout(200)
+        check("샵 추가: 배경을 누르면 시트 닫힘", page.locator(".sheet").count() == 0)
+
         # 1) 샵 이름을 넣으면 투어가 열리고 샵 카드까지 — 투어 시작 버튼 없이
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
         page.fill("#shop-name-input", "메종 레브")
         page.click('[data-act="add-shop"]')
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(300)
+        check("샵 추가: 추가를 누르면 시트가 닫힘", page.locator(".sheet").count() == 0
+              and page.locator("#modal-root").inner_text().strip() == "")
         seeded = db()["tours"]
         check("샵 추가: 투어가 자동으로 만들어짐", len(seeded) == 1 and seeded[0]["status"] == "active"
               and len(seeded[0]["shops"]) == 1 and seeded[0]["shops"][0]["name"] == "메종 레브", seeded)
@@ -130,6 +170,11 @@ def main():
         check("샵 추가: 비교 CTA는 샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
               and "샵 비교" in page.inner_text(".tour-cta")
               and "투어 마치기" not in page.inner_text(".screen"))
+        check("샵 추가: 샵이 있을 때도 버튼 하나 — 목록 아래, 샵 비교 위",
+              page.locator(".tour-add .btn").count() == 1
+              and page.inner_text(".tour-add") == "샵 추가하기"
+              and page.locator(".tour-add").bounding_box()["y"] > page.locator(".shop-list").bounding_box()["y"]
+              and page.locator(".tour-add").bounding_box()["y"] < page.locator(".tour-cta").bounding_box()["y"])
         check("첫 화면: 샵이 있어도 기기 저장 안내 없음", page.locator(".tour-foot").count() == 0
               and "이 기기에만" not in page.inner_text(".screen"))
 
@@ -139,11 +184,14 @@ def main():
         one = page.inner_text(".screen")
         check("비교: 한 샵이면 추가 안내", "한 곳뿐" in one and page.locator('button:has-text("샵 추가")').count() == 1)
         page.click('.topbar [data-act="go"]')
-        page.wait_for_selector("#shop-name-input")
+        page.wait_for_selector('[data-act="shop-sheet-open"]')
 
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
         page.fill("#shop-name-input", "아틀리에 루나")
         page.press("#shop-name-input", "Enter")
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(300)
+        check("샵 추가: 엔터로 추가되고 시트가 닫힘", page.locator(".sheet").count() == 0)
         check("투어: 샵 2곳 추가", page.locator(".shop-card").count() == 2, page.locator(".shop-card").count())
 
         # 2) 피팅 — 라인 선택 전
@@ -512,13 +560,15 @@ def main():
 
         # 10) 다시 첫 화면 — 하나로 이어진 샵 목록, 마치기·지난 투어 없음
         page.goto(BASE + "#/")
-        page.wait_for_selector("#shop-name-input")
+        page.wait_for_selector('[data-act="shop-sheet-open"]')
         page.wait_for_timeout(300)
         last = page.inner_text(".screen")
         check("샵 목록: 두 샵이 그대로 이어짐", page.locator(".shop-card").count() == 2 and "방문 샵 2곳" in last, last[:120])
         check("샵 목록: 날짜·투어 구분 없음", not any(x in last for x in ("오늘 투어", "지난 투어", "요일", "투어 마치기")), last[:120])
         check("샵 목록: 비교 버튼은 샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
               and page.locator('.tour-cta .btn:has-text("샵 비교")').count() == 1)
+        check("샵 목록: 인라인 입력창 없는 샵 추가하기 버튼", page.locator(".tour-add .btn").count() == 1
+              and page.locator(".screen #shop-name-input").count() == 0)
         check("샵 카드: 두 샵 모두 번호 배지", page.eval_on_selector_all(".shop-card .shop-no", "els => els.map(e => e.textContent.trim())") == ["01", "02"])
 
         browser.close()

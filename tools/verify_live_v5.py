@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """드투어 라이브 v5 검증 — 412x915 모바일에서 실제 배포본을 눌러 본다.
 
-확인: 200/리소스 오류 0/콘솔·JS 오류 0/첫 화면이 바로 샵 목록/6종 스케치 렌더/
+확인: 200/리소스 오류 0/콘솔·JS 오류 0/첫 화면이 바로 샵 목록/샵 추가하기 시트/6종 스케치 렌더/
       '1번 드레스' 표기/2.5D 도구(꽃·비즈) 그리기/비교 카드 이미지/캡처 저장.
 """
 import hashlib
@@ -60,9 +60,13 @@ with sync_playwright() as p:
 
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(800)
-    check("첫 화면: 바로 샵 목록", page.locator("#shop-name-input").count() == 1
+    check("첫 화면: 바로 샵 목록", page.locator(".screen #shop-name-input").count() == 0
+          and page.locator('[data-act="shop-sheet-open"]').count() == 1
           and page.locator('[data-act="start"]').count() == 0
           and "샵을 고르세요" in page.inner_text(".tour-lead"))
+    check("첫 화면: 인라인 입력창 없이 샵 추가하기 버튼 하나",
+          page.inner_text(".tour-add") == "샵 추가하기"
+          and page.locator(".screen input[type=\"text\"]").count() == 0)
     check("첫 화면: 날짜·투어 마치기 없음",
           not any(t in page.inner_text(".screen") for t in ("오늘 투어", "지난 투어", "요일", "투어 마치기")))
     check("첫 화면: 기기 저장 안내 문구 없음",
@@ -73,10 +77,20 @@ with sync_playwright() as p:
     page.screenshot(path=os.path.join(OUT, "dretour-live-v5.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5.png"))
 
-    # 샵 → 드레스
+    # 샵 → 드레스 (샵 추가하기 시트로 입력)
+    page.click('[data-act="shop-sheet-open"]')
+    page.wait_for_selector(".sheet #shop-name-input")
+    page.wait_for_timeout(250)
+    check("샵 추가: 시트가 열리고 이름 입력창에 자동 포커스",
+          page.locator(".sheet").count() == 1
+          and page.evaluate("() => document.activeElement && document.activeElement.id") == "shop-name-input")
+    page.screenshot(path=os.path.join(OUT, "dretour-live-v5-sheet.png"))
+    print("saved", os.path.join(OUT, "dretour-live-v5-sheet.png"))
     page.fill("#shop-name-input", "메종 레브")
     page.press("#shop-name-input", "Enter")
     page.wait_for_timeout(400)
+    check("샵 추가: 엔터로 추가되고 시트가 닫힘", page.locator(".sheet").count() == 0
+          and page.locator(".shop-card").count() == 1)
     page.locator(".shop-card").nth(0).click()
     page.wait_for_selector('[data-act="new-dress"]')
     page.click('[data-act="new-dress"]')

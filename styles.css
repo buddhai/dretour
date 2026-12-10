@@ -90,7 +90,9 @@ a{color:inherit}
 }
 .tour-empty-art{flex:1;min-height:0;width:auto;max-width:86%;object-fit:contain}
 .tour-empty p{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;flex:none}
-.tour-cta{display:flex;justify-content:center;margin-top:6px;flex:none}
+.tour-add{display:flex;margin-top:14px;flex:none}
+.tour-add .btn{height:52px;border-radius:16px;font-size:15px;font-weight:700}
+.tour-cta{display:flex;justify-content:center;margin-top:4px;flex:none}
 .tour-cta .btn{
   width:auto;height:38px;padding:0 14px;border-radius:10px;gap:3px;
   background:transparent;color:var(--ink-2);
@@ -167,9 +169,9 @@ a{color:inherit}
 .thumb-sm{width:44px;height:56px;border-radius:10px}
 .thumb--empty{display:flex;align-items:center;justify-content:center;color:var(--ink-4);font-size:12px;font-weight:500}
 
-.add-shop{display:flex;gap:8px;margin-top:12px;flex:none}
-.add-shop .input{flex:1;height:48px;border-radius:14px}
-.add-shop .btn{width:auto;padding:0 18px;height:48px;border-radius:14px;font-size:14px;flex:none}
+/* 샵 추가 시트 */
+.sheet--shop{max-height:none}
+.sheet-body--shop{padding:6px 18px 10px}
 
 /* 입력 */
 .input{

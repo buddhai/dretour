@@ -188,7 +188,7 @@
   }
 
   var db = loadDB();
-  var ui = { tool: 'flower', sel: null, pending: null, sheet: false };
+  var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false };
   var activeFit = null;
   var fitObserver = null;
   var saveTimer = null;
@@ -525,10 +525,7 @@
 
     return '<div class="screen tour-screen">' +
       head + lead + list +
-      '<div class="add-shop">' +
-        '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done">' +
-        '<button class="btn btn-outline" data-act="add-shop">추가</button>' +
-      '</div>' +
+      '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">샵 추가하기</button></div>' +
       (shops.length
         ? '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">샵 비교<span class="chev">›</span></button></div>'
         : '') +
@@ -720,7 +717,7 @@
     if (!tour || !tour.shops.length) {
       return '<div class="screen screen--flush">' + topbar('샵 비교', '#/') +
         '<div class="empty-card" style="margin-top:24px">비교할 샵이 아직 없어요.</div>' +
-        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가</button></div></div>';
+        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가하기</button></div></div>';
     }
     var shops = tour.shops;
     var live = true;
@@ -802,7 +799,7 @@
       '<div class="cmp-cards' + (picked.length === 1 ? ' cmp-cards--one' : '') + '">' + picked.map(card).join('') + '</div>' +
       (shops.length < 2
         ? '<div class="empty-card" style="margin-top:14px">비교할 샵이 한 곳뿐이에요.</div>' +
-          '<div class="stack" style="margin-top:12px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가</button></div>'
+          '<div class="stack" style="margin-top:12px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가하기</button></div>'
         : '') +
       '<div class="cmp-actions">' +
         '<button class="btn btn-primary cmp-save" data-act="save-summary">' + SVG.download + '요약 카드 저장</button>' +
@@ -2023,11 +2020,52 @@
     render();
   }
 
+  /* ------------------------------------------------------- 샵 추가 시트 */
+  function shopSheetHTML() {
+    return '<div class="sheet-backdrop" data-act="shop-sheet-close"></div>' +
+      '<div class="sheet sheet--shop" role="dialog" aria-modal="true" aria-label="샵 추가하기">' +
+        '<div class="sheet-grip"></div>' +
+        '<div class="sheet-head">' +
+          '<span class="sheet-title">샵 추가하기</span>' +
+          '<button class="sheet-x" data-act="shop-sheet-close" aria-label="닫기">닫기</button>' +
+        '</div>' +
+        '<div class="sheet-body sheet-body--shop">' +
+          '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done">' +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn-primary" data-act="add-shop">추가</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function openShopSheet() {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.innerHTML = shopSheetHTML();
+    root.classList.add('open', 'sheet-open');
+    ui.shopSheet = true;
+    var input = document.getElementById('shop-name-input');
+    if (!input) return;
+    input.focus();
+    setTimeout(function () {
+      if (ui.shopSheet && document.activeElement !== input) input.focus();
+    }, 60);
+  }
+
+  function closeShopSheet() {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.classList.remove('open', 'sheet-open');
+    root.innerHTML = '';
+    ui.shopSheet = false;
+  }
+
   /* ----------------------------------------------------------------- render */
   function render() {
     var r = currentRoute();
     var key = routeKey(r);
     if (ui.sheet && r.name !== 'fit') closeSheetShell();
+    if (ui.shopSheet && r.name !== 'tour') closeShopSheet();
 
     if (activeFit && !(r.name === 'fit' && r.shopId === activeFit.shopId && (r.dressId || 'new') === (activeFit.dressId || 'new'))) {
       flushFit();
@@ -2109,6 +2147,7 @@
     touchTour(tour);
     if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
     input.value = '';
+    closeShopSheet();
     render();
   }
 
@@ -2345,6 +2384,8 @@
       case 'start': break;
       case 'resume': go('#/'); break;
       case 'add-shop': addShop(); break;
+      case 'shop-sheet-open': openShopSheet(); break;
+      case 'shop-sheet-close': closeShopSheet(); break;
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
       case 'line': actLine(el.getAttribute('data-line')); break;
       case 'tool': actTool(el.getAttribute('data-tool')); break;
@@ -2439,6 +2480,11 @@
   document.addEventListener('change', onInput);
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.shopSheet) {
+      e.preventDefault();
+      closeShopSheet();
+      return;
+    }
     if (e.key === 'Enter' && e.target && e.target.id === 'shop-name-input') {
       e.preventDefault();
       addShop();

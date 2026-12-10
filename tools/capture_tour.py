@@ -3,6 +3,7 @@
 
 - preview-tour-empty.png : 샵이 하나도 없는 첫 진입
 - preview-tour-active.png: 샵 2곳(시드) — 드레스·견적이 적힌 상태
+- preview-tour-sheet.png : '샵 추가하기'를 눌렀을 때 올라오는 입력 시트
 """
 import functools
 import http.server
@@ -50,6 +51,15 @@ def main():
         page.wait_for_timeout(300)
         shot(page, "preview-tour-empty.png")
 
+        # 1-2) 샵 추가하기 시트
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.evaluate("async () => { if (document.fonts && document.fonts.ready) { await document.fonts.ready; } }")
+        page.wait_for_timeout(450)
+        shot(page, "preview-tour-sheet.png")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+
         # 2) 샵 2곳
         page2 = ctx.new_page()
         page2.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
@@ -74,7 +84,7 @@ def shot(page, name):
         const b = e.getBoundingClientRect();
         return {t: Math.round(b.top), b: Math.round(b.bottom), h: Math.round(b.height)}; };
       return { vh: window.innerHeight, scrollH: document.documentElement.scrollHeight,
-               lead: r('.tour-lead'), list: r('.shop-list'), add: r('.add-shop'),
+               lead: r('.tour-lead'), list: r('.shop-list'), add: r('.tour-add'),
                cta: r('.tour-cta'),
                hscroll: document.documentElement.scrollWidth - window.innerWidth };
     }""")
