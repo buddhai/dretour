@@ -75,7 +75,7 @@ def shot(page, name):
         return {t: Math.round(b.top), b: Math.round(b.bottom), h: Math.round(b.height)}; };
       return { vh: window.innerHeight, scrollH: document.documentElement.scrollHeight,
                lead: r('.tour-lead'), list: r('.shop-list'), add: r('.add-shop'),
-               cta: r('.tour-cta'), foot: r('.tour-foot'),
+               cta: r('.tour-cta'),
                hscroll: document.documentElement.scrollWidth - window.innerWidth };
     }""")
     print("saved", path, m)

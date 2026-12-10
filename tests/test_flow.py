@@ -108,9 +108,10 @@ def main():
         check("첫 화면: 날짜·오늘/지난 투어 구분 없음", not any(x in first for x in ("오늘 투어", "지난 투어", "요일", "월 ", "투어 마치기")), first)
         check("첫 화면: 한 줄 헤더 카피", page.locator(".tour-lead").count() == 1
               and "샵을 고르세요" in page.inner_text(".tour-lead"))
-        check("첫 화면: 빈 샵 목록 + 기기 저장 안내", page.locator(".tour-empty").count() == 1
+        check("첫 화면: 빈 샵 목록 + 기기 저장 안내 문구 없음", page.locator(".tour-empty").count() == 1
               and page.locator(".tour-empty-art").count() == 1
-              and page.locator(".tour-foot").count() == 1
+              and page.locator(".tour-foot").count() == 0
+              and "이 기기에만" not in first
               and page.locator(".bottombar").count() == 0)
 
         # 1) 샵 이름을 넣으면 투어가 열리고 샵 카드까지 — 투어 시작 버튼 없이
@@ -129,6 +130,8 @@ def main():
         check("샵 추가: 비교 CTA는 샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
               and "샵 비교" in page.inner_text(".tour-cta")
               and "투어 마치기" not in page.inner_text(".screen"))
+        check("첫 화면: 샵이 있어도 기기 저장 안내 없음", page.locator(".tour-foot").count() == 0
+              and "이 기기에만" not in page.inner_text(".screen"))
 
         page.click('[data-act="go"][data-href="#/compare"]')
         page.wait_for_selector(".cmp-cards")

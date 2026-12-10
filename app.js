@@ -532,7 +532,6 @@
       (shops.length
         ? '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">샵 비교<span class="chev">›</span></button></div>'
         : '') +
-      '<p class="tour-foot">이 기기에만 저장돼요.</p>' +
       '</div>';
   }
 
