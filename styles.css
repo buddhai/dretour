@@ -174,6 +174,22 @@ a{color:inherit}
 .sheet--shop{max-height:none}
 .sheet-body--shop{padding:6px 18px 10px}
 
+/* 샵 이름 자동완성 */
+.shop-suggest{margin-top:6px;display:flex;flex-direction:column;gap:2px;max-height:284px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.shop-suggest:empty{display:none}
+.sug{
+  display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;
+  border:0;border-top:1px solid rgba(23,24,28,.055);border-radius:0;
+  background:transparent;text-align:left;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.sug:first-child{border-top:0}
+.sug:active,.sug.is-on{background:var(--surface)}
+.sug-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sug-name{font-size:15px;font-weight:600;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug-meta{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug-ig{flex:none;color:var(--ink-4);font-size:13px;font-weight:500;line-height:1}
+
 /* 입력 */
 .input{
   width:100%;height:48px;padding:0 14px;border-radius:14px;
@@ -192,7 +208,22 @@ a{color:inherit}
 .input-affix{font-size:12px;color:var(--ink-3);flex:none;letter-spacing:0}
 
 /* 샵 화면 */
-.shop-line{padding-bottom:0;margin-bottom:16px}
+.shop-line{padding-bottom:0;margin-bottom:10px}
+.shop-info{margin-bottom:18px}
+.shop-info-row{display:flex;align-items:center;gap:8px}
+.shop-info-row--act{justify-content:space-between;align-items:baseline;margin-top:7px}
+.shop-tel{font-size:12px;color:var(--ink-3);text-decoration:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+.shop-addr{flex:1;min-width:0;font-size:12px;color:var(--ink-3);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shop-edit{flex:none;border:0;background:transparent;color:var(--ink-4);font-size:12px;font-weight:600;padding:2px;cursor:pointer}
+.shop-edit:active{color:var(--ink)}
+.shop-ig{
+  display:inline-flex;align-items:center;gap:5px;padding:0;
+  border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:600;
+  letter-spacing:-.01em;text-decoration:none;cursor:pointer;
+}
+.shop-ig .ext{color:var(--ink-3);font-size:12px;font-weight:500}
+.shop-ig.is-empty{color:var(--ink-3);font-weight:500}
+.shop-ig:active{opacity:.6}
 .cond-card{display:block;margin-bottom:18px}
 .cond-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding:9px 0;border-top:1px solid rgba(23,24,28,.055)}
 .cond-row:first-of-type{border-top:0;padding-top:2px}

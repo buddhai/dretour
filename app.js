@@ -53,6 +53,70 @@
     clock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l2.9 1.9"/></svg>'
   };
 
+  /* ------------------------------------------------------- 샵 사전(shops.js) */
+  /* 서울 주요 샵의 이름·위치·전화·공식 인스타그램 주소. 없으면 빈 배열로 두고
+     이름만 직접 입력해 쓰는 길은 그대로 둔다. */
+  var SHOP_DB = (typeof window !== 'undefined' && Array.isArray(window.DRETOUR_SHOPS))
+    ? window.DRETOUR_SHOPS.filter(function (s) { return s && s.name; })
+    : [];
+
+  var CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ',
+    'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+
+  function initialOf(ch) {
+    var code = ch.charCodeAt(0);
+    if (code < 0xAC00 || code > 0xD7A3) return ch;
+    return CHO[Math.floor((code - 0xAC00) / 588)];
+  }
+  /* 공백·가운뎃점·괄호·하이픈을 무시하고 비교한다 */
+  function compactKo(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[\s\-_.·,.()\[\]&]/g, '');
+  }
+  function initialsOf(s) {
+    var out = '';
+    var t = compactKo(s);
+    for (var i = 0; i < t.length; i++) out += initialOf(t[i]);
+    return out;
+  }
+  /* 입력한 글자로 샵을 찾는다 — 이름 부분 일치 또는 초성(ㄱ~ㅎ) 일치 */
+  function searchShops(query, skipNames, limit) {
+    var q = compactKo(query);
+    if (!q) return [];
+    var chosung = /^[ㄱ-ㅎ]+$/.test(q);
+    var hits = [];
+    for (var i = 0; i < SHOP_DB.length; i++) {
+      var s = SHOP_DB[i];
+      if (skipNames && skipNames[compactKo(s.name)]) continue;
+      var name = compactKo(s.name);
+      var ini = s._ini || (s._ini = initialsOf(s.name));
+      var at = -1, rank = -1;
+      if (chosung) {
+        at = ini.indexOf(q);
+        rank = at === 0 ? 0 : 2;
+      } else {
+        at = name.indexOf(q);
+        rank = at === 0 ? 0 : 1;
+      }
+      if (at >= 0) hits.push({ i: i, rank: rank, len: name.length });
+    }
+    hits.sort(function (a, b) { return a.rank - b.rank || a.len - b.len || a.i - b.i; });
+    return hits.slice(0, limit || 8).map(function (h) { return h.i; });
+  }
+
+  /* '@아이디', 'instagram.com/아이디', 전체 주소 모두 같은 주소로 맞춘다 */
+  function normalizeIg(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    s = s.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/^instagram\.com\//i, '');
+    s = s.replace(/^@+/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+    var m = s.match(/^([A-Za-z0-9._]{1,40})/);
+    return m ? 'https://www.instagram.com/' + m[1] + '/' : '';
+  }
+  function igHandle(url) {
+    var m = String(url || '').match(/instagram\.com\/([A-Za-z0-9._]+)/);
+    return m ? m[1] : '';
+  }
+
   /* ---------------------------------------------------------------- helpers */
   var app = document.getElementById('app');
 
@@ -138,6 +202,9 @@
       id: s.id || uid('s'),
       name: s.name || '이름 없는 샵',
       order: s.order || i + 1,
+      addr: typeof s.addr === 'string' ? s.addr : '',
+      tel: typeof s.tel === 'string' ? s.tel : '',
+      ig: typeof s.ig === 'string' ? normalizeIg(s.ig) : '',
       quote: { base: q.base == null ? null : +q.base, extra: q.extra == null ? null : +q.extra },
       benefit: {
         text: typeof b.text === 'string' ? b.text : '',
@@ -188,7 +255,8 @@
   }
 
   var db = loadDB();
-  var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false };
+  var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false,
+    infoSheet: false, sug: [], sugIdx: -1, sugHTML: '' };
   var activeFit = null;
   var fitObserver = null;
   var saveTimer = null;
@@ -534,6 +602,23 @@
       '</div>';
   }
 
+  function shopInfoBlock(shop) {
+    var where = shop.addr || '';
+    var telLink = shop.tel
+      ? '<a class="shop-tel" href="tel:' + esc(shop.tel.replace(/[^0-9+]/g, '')) + '">' + esc(shop.tel) + '</a>'
+      : '';
+    var igLine = shop.ig
+      ? '<a class="shop-ig" href="' + esc(shop.ig) + '" target="_blank" rel="noopener">인스타그램 보기<span class="ext">↗</span></a>'
+      : '<button class="shop-ig is-empty" data-act="shop-info-open" data-shop="' + shop.id + '">인스타그램 아이디 넣기</button>';
+    return '<div class="shop-info">' +
+      '<div class="shop-info-row">' +
+        '<span class="shop-addr">' + esc(where || '위치 미기록') + '</span>' +
+        '<button class="shop-edit" data-act="shop-info-open" data-shop="' + shop.id + '" aria-label="샵 정보 수정">수정</button>' +
+      '</div>' +
+      '<div class="shop-info-row shop-info-row--act">' + igLine + telLink + '</div>' +
+      '</div>';
+  }
+
   function viewShop(shopId) {
     var f = findShopById(shopId);
     if (!f) return null;
@@ -562,6 +647,7 @@
     return '<div class="screen">' +
       topbar(shop.name, '#/') +
       '<p class="dateline shop-line">' + (shop.order) + '번째 샵 · 드레스 ' + dresses.length + '벌' + (favs ? ' · 찜 ' + favs : '') + '</p>' +
+      shopInfoBlock(shop) +
       '<button class="card cond-card" data-act="go" data-href="#/shop/' + shop.id + '/conditions">' +
         '<div class="row-between"><span class="card-title">샵 조건</span><span class="chev">›</span></div>' +
         '<div class="cond-row"><span class="cond-k">기본 견적</span><span class="cond-v">' + won(shop.quote.base) + (shop.quote.extra != null ? ' · 추가금 ' + won(shop.quote.extra) : '') + '</span></div>' +
@@ -2032,7 +2118,8 @@
           '<button class="sheet-x" data-act="shop-sheet-close" aria-label="닫기">닫기</button>' +
         '</div>' +
         '<div class="sheet-body sheet-body--shop">' +
-          '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done">' +
+          '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-controls="shop-suggest">' +
+          '<div id="shop-suggest" class="shop-suggest" role="listbox" aria-label="샵 검색 결과"></div>' +
         '</div>' +
         '<div class="sheet-actions">' +
           '<button class="btn btn-primary" data-act="add-shop">추가</button>' +
@@ -2040,9 +2127,62 @@
       '</div>';
   }
 
+  /* 이미 넣은 샵은 추천에서 뺀다 — 같은 샵이 두 번 들어가지 않게 */
+  function addedNames() {
+    var tour = activeTour();
+    var map = {};
+    (tour ? tour.shops : []).forEach(function (s) { map[compactKo(s.name)] = true; });
+    return map;
+  }
+
+  function suggestionHTML() {
+    return ui.sug.map(function (dbIdx, n) {
+      var s = SHOP_DB[dbIdx];
+      var on = n === ui.sugIdx;
+      return '<button class="sug' + (on ? ' is-on' : '') + '" role="option" aria-selected="' + on + '" data-act="shop-pick" data-i="' + dbIdx + '">' +
+        '<span class="sug-body">' +
+          '<span class="sug-name">' + esc(s.name) + '</span>' +
+          '<span class="sug-meta">' + esc(s.addr || '') + '</span>' +
+        '</span>' +
+        (s.ig ? '<span class="sug-ig" aria-label="인스타그램 계정 있음">@</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+
+  /* 입력할 때마다 추천 목록을 다시 그린다. 같은 내용이면 DOM을 건드리지 않는다
+     — 글자를 다 치고 항목을 누를 때 change 이벤트로 목록이 갈아치워져
+     탭이 취소되는 일을 막는다. */
+  function paintSuggest() {
+    var box = document.getElementById('shop-suggest');
+    if (!box) return;
+    var html = suggestionHTML();
+    if (html !== ui.sugHTML) {
+      box.innerHTML = html;
+      ui.sugHTML = html;
+    }
+  }
+
+  function refreshSuggest() {
+    var input = document.getElementById('shop-name-input');
+    if (!input || !document.getElementById('shop-suggest')) return;
+    var q = input.value.trim();
+    ui.sug = q ? searchShops(q, addedNames(), 8) : [];
+    if (ui.sugIdx >= ui.sug.length) ui.sugIdx = -1;
+    paintSuggest();
+  }
+
+  function pickSuggestion(dbIdx) {
+    var s = SHOP_DB[dbIdx];
+    if (!s) return;
+    addShop({ name: s.name, addr: s.addr, tel: s.tel, ig: s.ig });
+  }
+
   function openShopSheet() {
     var root = document.getElementById('modal-root');
     if (!root) return;
+    ui.sug = [];
+    ui.sugIdx = -1;
+    ui.sugHTML = '';
     root.innerHTML = shopSheetHTML();
     root.classList.add('open', 'sheet-open');
     ui.shopSheet = true;
@@ -2060,6 +2200,66 @@
     root.classList.remove('open', 'sheet-open');
     root.innerHTML = '';
     ui.shopSheet = false;
+    ui.sug = [];
+    ui.sugIdx = -1;
+    ui.sugHTML = '';
+  }
+
+  /* ------------------------------------------------------- 샵 정보 시트 */
+  function shopInfoSheetHTML(shop) {
+    var handle = igHandle(shop.ig);
+    return '<div class="sheet-backdrop" data-act="shop-info-close"></div>' +
+      '<div class="sheet sheet--shop" role="dialog" aria-modal="true" aria-label="샵 정보">' +
+        '<div class="sheet-grip"></div>' +
+        '<div class="sheet-head">' +
+          '<span class="sheet-title">샵 정보</span>' +
+          '<button class="sheet-x" data-act="shop-info-close" aria-label="닫기">닫기</button>' +
+        '</div>' +
+        '<div class="sheet-body sheet-body--shop">' +
+          '<div class="field"><label class="field-label" for="shop-addr-input">위치</label>' +
+            '<input id="shop-addr-input" class="input" type="text" placeholder="예: 서울 강남구 도산대로67길 7" value="' + esc(shop.addr) + '"></div>' +
+          '<div class="field"><label class="field-label" for="shop-ig-input">인스타그램</label>' +
+            '<input id="shop-ig-input" class="input" type="text" placeholder="@아이디 또는 주소" autocomplete="off" value="' + esc(handle ? '@' + handle : '') + '"></div>' +
+          '<div class="field"><label class="field-label" for="shop-tel-input">전화</label>' +
+            '<input id="shop-tel-input" class="input" type="tel" placeholder="예: 02-514-2223" value="' + esc(shop.tel) + '"></div>' +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn-primary" data-act="shop-info-save" data-shop="' + shop.id + '">저장</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function openInfoSheet(shopId) {
+    var f = findShopById(shopId);
+    var root = document.getElementById('modal-root');
+    if (!f || !root) return;
+    root.innerHTML = shopInfoSheetHTML(f.shop);
+    root.classList.add('open', 'sheet-open');
+    ui.infoSheet = true;
+  }
+
+  function closeInfoSheet() {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.classList.remove('open', 'sheet-open');
+    root.innerHTML = '';
+    ui.infoSheet = false;
+  }
+
+  function saveShopInfo(shopId) {
+    var f = findShopById(shopId);
+    if (!f) { closeInfoSheet(); return; }
+    var addr = document.getElementById('shop-addr-input');
+    var ig = document.getElementById('shop-ig-input');
+    var tel = document.getElementById('shop-tel-input');
+    if (addr) f.shop.addr = addr.value.trim();
+    if (ig) f.shop.ig = normalizeIg(ig.value);
+    if (tel) f.shop.tel = tel.value.trim();
+    touchTour(f.tour);
+    if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
+    closeInfoSheet();
+    render();
+    toast('샵 정보를 저장했어요.');
   }
 
   /* ----------------------------------------------------------------- render */
@@ -2068,6 +2268,7 @@
     var key = routeKey(r);
     if (ui.sheet && r.name !== 'fit') closeSheetShell();
     if (ui.shopSheet && r.name !== 'tour') closeShopSheet();
+    if (ui.infoSheet && r.name !== 'shop') closeInfoSheet();
 
     if (activeFit && !(r.name === 'fit' && r.shopId === activeFit.shopId && (r.dressId || 'new') === (activeFit.dressId || 'new'))) {
       flushFit();
@@ -2134,23 +2335,26 @@
     return tour;
   }
 
-  function addShop() {
+  function addShop(meta) {
     var input = document.getElementById('shop-name-input');
-    if (!input) return;
-    var name = input.value.trim();
-    if (!name) { input.focus(); toast('샵 이름이 비어 있어요.'); return; }
+    var name = meta && meta.name ? String(meta.name).trim() : (input ? input.value.trim() : '');
+    if (!name) { if (input) input.focus(); toast('샵 이름이 비어 있어요.'); return; }
     var tour = ensureTour();
     tour.shops.push({
       id: uid('s'), name: name, order: tour.shops.length + 1,
+      addr: meta && meta.addr ? String(meta.addr) : '',
+      tel: meta && meta.tel ? String(meta.tel) : '',
+      ig: meta && meta.ig ? normalizeIg(meta.ig) : '',
       quote: { base: null, extra: null },
       benefit: { text: '', condition: '', deadline: '', deadlineDayOnly: false },
       close: { time: '' }, memo: '', dresses: [], createdAt: nowISO()
     });
     touchTour(tour);
     if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
-    input.value = '';
+    if (input) input.value = '';
     closeShopSheet();
     render();
+    if (meta) toast(name + ' 추가했어요.');
   }
 
   function actLine(line) {
@@ -2386,6 +2590,10 @@
       case 'start': break;
       case 'resume': go('#/'); break;
       case 'add-shop': addShop(); break;
+      case 'shop-pick': pickSuggestion(+el.getAttribute('data-i')); break;
+      case 'shop-info-open': openInfoSheet(el.getAttribute('data-shop')); break;
+      case 'shop-info-close': closeInfoSheet(); break;
+      case 'shop-info-save': saveShopInfo(el.getAttribute('data-shop')); break;
       case 'shop-sheet-open': openShopSheet(); break;
       case 'shop-sheet-close': closeShopSheet(); break;
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
@@ -2439,7 +2647,7 @@
       saveDraftStorage();
       return;
     }
-    if (t.id === 'shop-name-input') return;
+    if (t.id === 'shop-name-input') { refreshSuggest(); return; }
 
     var field = t.getAttribute('data-cond');
     if (!field) return;
@@ -2487,9 +2695,26 @@
       closeShopSheet();
       return;
     }
+    if (e.key === 'Escape' && ui.infoSheet) {
+      e.preventDefault();
+      closeInfoSheet();
+      return;
+    }
+    if (e.target && e.target.id === 'shop-name-input' && ui.sug.length) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var n = ui.sug.length;
+        ui.sugIdx = e.key === 'ArrowDown'
+          ? (ui.sugIdx + 1 >= n ? 0 : ui.sugIdx + 1)
+          : (ui.sugIdx <= 0 ? n - 1 : ui.sugIdx - 1);
+        paintSuggest();
+        return;
+      }
+    }
     if (e.key === 'Enter' && e.target && e.target.id === 'shop-name-input') {
       e.preventDefault();
-      addShop();
+      if (ui.sugIdx >= 0 && ui.sug[ui.sugIdx] != null) pickSuggestion(ui.sug[ui.sugIdx]);
+      else addShop();
     }
     if (e.key === 'Enter' && e.target && e.target.id === 'memo') {
       e.preventDefault();

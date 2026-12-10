@@ -585,6 +585,109 @@ def main():
               and page.locator(".screen #shop-name-input").count() == 0)
         check("샵 카드: 두 샵 모두 번호 배지", page.eval_on_selector_all(".shop-card .shop-no", "els => els.map(e => e.textContent.trim())") == ["01", "02"])
 
+        # 11) 샵 자동완성 — 내장 목록(shops.js)에서 찾아 추가
+        db_len = page.evaluate("() => (window.DRETOUR_SHOPS || []).length")
+        db_rows = page.evaluate("""() => (window.DRETOUR_SHOPS || []).map(s => ({n: s.name, a: s.addr, t: s.tel, i: s.ig}))""")
+        check("샵 목록: 내장 샵 30곳 이상", db_len >= 30, db_len)
+        check("샵 목록: 이름 중복 없음", len({r["n"] for r in db_rows}) == len(db_rows))
+        check("샵 목록: 인스타 주소 형식",
+              all((r["i"] == "") or r["i"].startswith("https://www.instagram.com/") for r in db_rows),
+              [r["i"] for r in db_rows if r["i"] and not r["i"].startswith("https://www.instagram.com/")][:3])
+        check("샵 목록: 이름·주소 빠짐 없음", all(r["n"] and r["a"] for r in db_rows))
+        with_ig = [r for r in db_rows if r["i"]]
+        check("샵 목록: 인스타 계정 보유 25곳 이상", len(with_ig) >= 25, len(with_ig))
+
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.fill("#shop-name-input", "레이나")
+        page.wait_for_timeout(220)
+        sug = page.eval_on_selector_all(
+            ".sug", "els => els.map(e => [e.querySelector('.sug-name').textContent.trim(), e.querySelector('.sug-meta').textContent.trim(), !!e.querySelector('.sug-ig')])")
+        names = [s[0] for s in sug]
+        check("자동완성: '레이나' 입력에 샵 목록이 뜸", "레이나모라" in names, sug)
+        first = [s for s in sug if s[0] == "레이나모라"]
+        check("자동완성: 샵명 + 위치 + 인스타 표시", bool(first) and first[0][1].startswith("서울 강남구") and first[0][2] is True, first)
+        check("자동완성: 이미 넣은 샵은 추천에서 빠짐", "메종레브" not in names, names)
+
+        page.fill("#shop-name-input", "ㅁㅈ")
+        page.wait_for_timeout(200)
+        cho = page.eval_on_selector_all(".sug .sug-name", "els => els.map(e => e.textContent.trim())")
+        check("자동완성: 초성 'ㅁㅈ'로 찾기", any(n.startswith("메종") for n in cho), cho)
+
+        page.fill("#shop-name-input", "메종 클로이")
+        page.wait_for_timeout(200)
+        spaced = page.eval_on_selector_all(".sug .sug-name", "els => els.map(e => e.textContent.trim())")
+        check("자동완성: 공백을 무시하고 찾기", "메종클로이" in spaced, spaced)
+
+        page.fill("#shop-name-input", "레이나")
+        page.wait_for_timeout(200)
+        page.click(".sug:has-text('레이나모라')")
+        page.wait_for_timeout(350)
+        check("자동완성: 추천을 누르면 시트가 닫힘", page.locator(".sheet").count() == 0)
+        t = [x for x in db()["tours"] if x["status"] == "active"][0]
+        added = t["shops"][-1]
+        check("자동완성: 샵이 이름·위치·인스타와 함께 추가됨",
+              added["name"] == "레이나모라"
+              and added["addr"].startswith("서울 강남구")
+              and added["ig"] == "https://www.instagram.com/reinamora_wedding_dress/", added)
+        check("자동완성: 샵 카드 3곳", page.locator(".shop-card").count() == 3, page.locator(".shop-card").count())
+
+        # 12) 샵 상세 — 위치와 인스타그램 바로가기
+        page.locator(".shop-card").nth(2).click()
+        page.wait_for_selector(".shop-ig")
+        page.wait_for_timeout(250)
+        link = page.locator(".shop-ig")
+        check("샵 상세: 위치 표시", page.inner_text(".shop-addr").startswith("서울 강남구"), page.inner_text(".shop-addr"))
+        check("샵 상세: 인스타그램 보기 링크", link.count() == 1
+              and "인스타그램 보기" in link.inner_text()
+              and link.get_attribute("href") == "https://www.instagram.com/reinamora_wedding_dress/"
+              and link.get_attribute("target") == "_blank"
+              and "noopener" in (link.get_attribute("rel") or ""), link.get_attribute("href"))
+
+        # 13) 인스타 주소 직접 고치기 (@아이디 → 주소로 보정)
+        page.click(".shop-edit")
+        page.wait_for_selector("#shop-ig-input")
+        check("샵 정보: 수정 시트에 지금 아이디가 들어 있음", page.input_value("#shop-ig-input") == "@reinamora_wedding_dress")
+        page.fill("#shop-ig-input", "@my_test_handle")
+        page.click('[data-act="shop-info-save"]')
+        page.wait_for_timeout(350)
+        check("샵 정보: 저장하면 시트가 닫힘", page.locator(".sheet").count() == 0)
+        check("샵 정보: @아이디가 인스타 주소로 보정됨",
+              page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/my_test_handle/"
+              and "저장했어요" in page.inner_text("#toast"), page.get_attribute(".shop-ig", "href"))
+        page.reload()
+        page.wait_for_load_state("networkidle")
+        page.wait_for_selector(".shop-ig")
+        check("샵 정보: 새로고침해도 유지", page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/my_test_handle/")
+
+        # 14) 목록에 없는 샵은 그대로 직접 추가 + 인스타 없이 시작
+        page.goto(BASE + "#/")
+        page.wait_for_selector('[data-act="shop-sheet-open"]')
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.fill("#shop-name-input", "테스트샵")
+        page.wait_for_timeout(200)
+        check("직접 추가: 목록에 없으면 추천 없음", page.locator(".sug").count() == 0)
+        page.press("#shop-name-input", "Enter")
+        page.wait_for_timeout(350)
+        t = [x for x in db()["tours"] if x["status"] == "active"][0]
+        free = t["shops"][-1]
+        check("직접 추가: 입력한 이름 그대로 저장", free["name"] == "테스트샵" and free["ig"] == "", free)
+        page.locator(".shop-card").nth(3).click()
+        page.wait_for_selector(".shop-info")
+        check("인스타 없음: 넣기 버튼 노출", page.locator(".shop-ig.is-empty").count() == 1
+              and "인스타그램 아이디 넣기" in page.inner_text(".shop-ig.is-empty"))
+        page.click(".shop-ig.is-empty")
+        page.wait_for_selector("#shop-ig-input")
+        page.fill("#shop-ig-input", "https://www.instagram.com/test_shop_demo/?hl=ko")
+        page.fill("#shop-addr-input", "서울 마포구 테스트로 1")
+        page.click('[data-act="shop-info-save"]')
+        page.wait_for_timeout(350)
+        check("인스타 없음: 주소를 넣으면 보기 링크가 생김",
+              page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/test_shop_demo/"
+              and page.inner_text(".shop-addr") == "서울 마포구 테스트로 1",
+              page.get_attribute(".shop-ig", "href"))
+
         browser.close()
 
     errs = [e for e in errors if "service worker" not in e.lower()]

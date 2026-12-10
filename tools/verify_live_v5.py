@@ -44,7 +44,7 @@ def local_md5(path):
 
 
 # 1) 배포 파일 동기화
-for f in ("index.html", "app.js", "styles.css", "manifest.json", "sw.js", "icon.svg"):
+for f in ("index.html", "app.js", "styles.css", "shops.js", "manifest.json", "sw.js", "icon.svg"):
     rm, st = remote_md5(f)
     check(f"라이브 {f} 최신 커밋과 일치 (HTTP {st})", rm == local_md5(f), rm[:8])
 
@@ -86,6 +86,17 @@ with sync_playwright() as p:
           and page.evaluate("() => document.activeElement && document.activeElement.id") == "shop-name-input")
     page.screenshot(path=os.path.join(OUT, "dretour-live-v5-sheet.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5-sheet.png"))
+
+    # 자동완성 — 이름을 치면 샵 목록이 뜨고, 인스타 계정 보유가 표시된다
+    n_shops = page.evaluate("() => (window.DRETOUR_SHOPS || []).length")
+    check("라이브 샵 목록: 30곳 이상 내장", n_shops >= 30, n_shops)
+    page.fill("#shop-name-input", "메종")
+    page.wait_for_timeout(400)
+    sug_live = page.eval_on_selector_all(
+        ".sug", "els => els.map(e => [e.querySelector('.sug-name').textContent.trim(), !!e.querySelector('.sug-ig')])")
+    check("라이브 자동완성: '메종'에 샵 목록이 뜨고 인스타 표시",
+          any(n == "메종레브" and ig for n, ig in sug_live), sug_live)
+
     page.fill("#shop-name-input", "메종 레브")
     page.press("#shop-name-input", "Enter")
     page.wait_for_timeout(400)
@@ -151,6 +162,25 @@ with sync_playwright() as p:
     check("비교: 가로 스크롤 없음 (412px)", hs <= 1, hs)
     page2.screenshot(path=os.path.join(OUT, "dretour-live-v5-compare.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5-compare.png"))
+
+    # 샵 상세 — 위치·인스타그램 보기 (시드 데이터로 바로 열기)
+    page4 = ctx.new_page()
+    page4.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+    page4.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
+    page4.on("response", lambda r: bad.append((r.status, r.url)) if r.status >= 400 else None)
+    seed4 = build_seed()
+    seed4["tours"][0]["shops"][0]["addr"] = "서울 강남구 도산대로67길 7 5층"
+    seed4["tours"][0]["shops"][0]["tel"] = "02-514-2223"
+    seed4["tours"][0]["shops"][0]["ig"] = "https://www.instagram.com/maisonreve_official/"
+    page4.add_init_script("localStorage.setItem('dretour.v1', %s)" % json.dumps(json.dumps(seed4)))
+    page4.goto(BASE + "#/shop/s1", wait_until="networkidle")
+    page4.wait_for_timeout(900)
+    check("라이브 샵 상세: 위치 표시", page4.inner_text(".shop-addr").startswith("서울 강남구"))
+    check("라이브 샵 상세: 인스타그램 보기 링크",
+          page4.get_attribute(".shop-ig", "href") == "https://www.instagram.com/maisonreve_official/"
+          and page4.get_attribute(".shop-ig", "target") == "_blank")
+    page4.screenshot(path=os.path.join(OUT, "dretour-live-v5-shop.png"))
+    print("saved", os.path.join(OUT, "dretour-live-v5-shop.png"))
 
     # 데스크톱
     page3 = ctx.new_page()
