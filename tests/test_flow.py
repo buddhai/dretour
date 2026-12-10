@@ -688,6 +688,24 @@ def main():
               and page.inner_text(".shop-addr") == "서울 마포구 테스트로 1",
               page.get_attribute(".shop-ig", "href"))
 
+        # 15) 키보드로도 추천 선택 — ↓ 로 첫 항목을 짚고 Enter
+        page.goto(BASE + "#/")
+        page.wait_for_selector('[data-act="shop-sheet-open"]')
+        page.click('[data-act="shop-sheet-open"]')
+        page.wait_for_selector(".sheet #shop-name-input")
+        page.fill("#shop-name-input", "클라라")
+        page.wait_for_timeout(220)
+        page.press("#shop-name-input", "ArrowDown")
+        page.wait_for_timeout(150)
+        check("키보드: ↓ 로 첫 추천이 선택됨", page.locator(".sug.is-on").count() == 1
+              and "클라라웨딩" in page.inner_text(".sug.is-on"))
+        page.press("#shop-name-input", "Enter")
+        page.wait_for_timeout(350)
+        t = [x for x in db()["tours"] if x["status"] == "active"][0]
+        kb = t["shops"][-1]
+        check("키보드: Enter로 추천 샵 추가", kb["name"] == "클라라웨딩"
+              and kb["ig"] == "https://www.instagram.com/clarawedding_official/", kb)
+
         browser.close()
 
     errs = [e for e in errors if "service worker" not in e.lower()]
