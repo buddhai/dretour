@@ -73,7 +73,10 @@ def serve():
 def main():
     serve()
     errors = []
-    deadline = (dt.datetime.now() + dt.timedelta(minutes=45)).strftime("%H:%M")
+    # 자정을 넘기면 '이미 지난 시각'으로 처리되므로, 오늘 안의 미래 시각으로 자른다.
+    _now = dt.datetime.now()
+    _deadline_dt = min(_now + dt.timedelta(minutes=45), _now.replace(hour=23, minute=59))
+    deadline = _deadline_dt.strftime("%H:%M")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--lang=ko-KR"],

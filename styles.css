@@ -90,11 +90,7 @@ a{color:inherit}
 }
 .tour-empty-art{flex:1;min-height:0;width:auto;max-width:86%;object-fit:contain}
 .tour-empty p{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;flex:none}
-.tour-art{
-  flex:1 1 0;min-height:140px;margin:14px 0 0;opacity:.92;
-  background:url("assets/card_aline.png") center center/contain no-repeat;
-}
-.tour-cta{margin-top:16px;flex:none}
+.tour-cta{margin-top:22px;flex:none}
 .tour-cta .btn{height:52px;font-size:15px;font-weight:700;border-radius:16px}
 .tour-foot{margin:14px 0 0;font-size:11px;line-height:1.5;color:var(--ink-4);text-align:center;letter-spacing:0;flex:none}
 

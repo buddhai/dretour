@@ -530,8 +530,7 @@
         '<button class="btn btn-outline" data-act="add-shop">추가</button>' +
       '</div>' +
       (shops.length
-        ? '<div class="tour-art" aria-hidden="true"></div>' +
-          '<div class="tour-cta"><button class="btn btn-primary" data-act="go" data-href="#/compare">샵 비교</button></div>'
+        ? '<div class="tour-cta"><button class="btn btn-primary" data-act="go" data-href="#/compare">샵 비교</button></div>'
         : '') +
       '<p class="tour-foot">이 기기에만 저장돼요.</p>' +
       '</div>';
