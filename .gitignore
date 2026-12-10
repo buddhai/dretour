@@ -16,3 +16,6 @@ assets/flower.png
 assets/lace_*.png
 assets/dress_*.webp
 assets/veil.webp
+
+# 파이썬 캐시
+__pycache__/
