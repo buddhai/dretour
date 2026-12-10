@@ -177,8 +177,8 @@ with sync_playwright() as p:
     page4.wait_for_timeout(900)
     check("라이브 샵 상세: 위치 표시", page4.inner_text(".shop-addr").startswith("서울 강남구"))
     check("라이브 샵 상세: 인스타그램 보기 링크",
-          page4.get_attribute(".shop-ig", "href") == "https://www.instagram.com/maisonreve_official/"
-          and page4.get_attribute(".shop-ig", "target") == "_blank")
+          page4.get_attribute(".shop-chip.is-ig", "href") == "https://www.instagram.com/maisonreve_official/"
+          and page4.get_attribute(".shop-chip.is-ig", "target") == "_blank")
     page4.screenshot(path=os.path.join(OUT, "dretour-live-v5-shop.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5-shop.png"))
 

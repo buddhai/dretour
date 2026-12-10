@@ -622,8 +622,13 @@ def main():
         page.fill("#shop-name-input", "레이나")
         page.wait_for_timeout(200)
         page.click(".sug:has-text('레이나모라')")
+        page.wait_for_timeout(200)
+        check("자동완성: 추천을 누르면 시트에서 선택 확인됨",
+              page.locator(".sheet").count() == 1
+              and "레이나모라" in page.inner_text("#shop-add-btn"))
+        page.click("#shop-add-btn")
         page.wait_for_timeout(350)
-        check("자동완성: 추천을 누르면 시트가 닫힘", page.locator(".sheet").count() == 0)
+        check("자동완성: 추가 버튼 누르면 시트가 닫힘", page.locator(".sheet").count() == 0)
         t = [x for x in db()["tours"] if x["status"] == "active"][0]
         added = t["shops"][-1]
         check("자동완성: 샵이 이름·위치·인스타와 함께 추가됨",
@@ -631,18 +636,20 @@ def main():
               and added["addr"].startswith("서울 강남구")
               and added["ig"] == "https://www.instagram.com/reinamora_wedding_dress/", added)
         check("자동완성: 샵 카드 3곳", page.locator(".shop-card").count() == 3, page.locator(".shop-card").count())
+        check("저장됨 표시: 첫 화면에 없음", page.locator(".save-ind").count() == 0)
 
         # 12) 샵 상세 — 위치와 인스타그램 바로가기
         page.locator(".shop-card").nth(2).click()
-        page.wait_for_selector(".shop-ig")
+        page.wait_for_selector(".shop-chip.is-ig")
         page.wait_for_timeout(250)
-        link = page.locator(".shop-ig")
+        link = page.locator(".shop-chip.is-ig")
         check("샵 상세: 위치 표시", page.inner_text(".shop-addr").startswith("서울 강남구"), page.inner_text(".shop-addr"))
-        check("샵 상세: 인스타그램 보기 링크", link.count() == 1
-              and "인스타그램 보기" in link.inner_text()
+        check("샵 상세: 인스타그램 링크", link.count() == 1
+              and "인스타그램" in link.inner_text()
               and link.get_attribute("href") == "https://www.instagram.com/reinamora_wedding_dress/"
               and link.get_attribute("target") == "_blank"
               and "noopener" in (link.get_attribute("rel") or ""), link.get_attribute("href"))
+        check("저장됨 표시: 샵 상세에 없음", page.locator(".save-ind").count() == 0)
 
         # 13) 인스타 주소 직접 고치기 (@아이디 → 주소로 보정)
         page.click(".shop-edit")
@@ -653,12 +660,12 @@ def main():
         page.wait_for_timeout(350)
         check("샵 정보: 저장하면 시트가 닫힘", page.locator(".sheet").count() == 0)
         check("샵 정보: @아이디가 인스타 주소로 보정됨",
-              page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/my_test_handle/"
-              and "저장했어요" in page.inner_text("#toast"), page.get_attribute(".shop-ig", "href"))
+              page.get_attribute(".shop-chip.is-ig", "href") == "https://www.instagram.com/my_test_handle/"
+              and "저장했어요" in page.inner_text("#toast"), page.get_attribute(".shop-chip.is-ig", "href"))
         page.reload()
         page.wait_for_load_state("networkidle")
-        page.wait_for_selector(".shop-ig")
-        check("샵 정보: 새로고침해도 유지", page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/my_test_handle/")
+        page.wait_for_selector(".shop-chip.is-ig")
+        check("샵 정보: 새로고침해도 유지", page.get_attribute(".shop-chip.is-ig", "href") == "https://www.instagram.com/my_test_handle/")
 
         # 14) 목록에 없는 샵은 그대로 직접 추가 + 인스타 없이 시작
         page.goto(BASE + "#/")
@@ -675,20 +682,20 @@ def main():
         check("직접 추가: 입력한 이름 그대로 저장", free["name"] == "테스트샵" and free["ig"] == "", free)
         page.locator(".shop-card").nth(3).click()
         page.wait_for_selector(".shop-info")
-        check("인스타 없음: 넣기 버튼 노출", page.locator(".shop-ig.is-empty").count() == 1
-              and "인스타그램 아이디 넣기" in page.inner_text(".shop-ig.is-empty"))
-        page.click(".shop-ig.is-empty")
+        check("인스타 없음: 넣기 버튼 노출", page.locator(".shop-chip.is-empty").count() == 1
+              and "인스타 추가" in page.inner_text(".shop-chip.is-empty"))
+        page.click(".shop-chip.is-empty")
         page.wait_for_selector("#shop-ig-input")
         page.fill("#shop-ig-input", "https://www.instagram.com/test_shop_demo/?hl=ko")
         page.fill("#shop-addr-input", "서울 마포구 테스트로 1")
         page.click('[data-act="shop-info-save"]')
         page.wait_for_timeout(350)
         check("인스타 없음: 주소를 넣으면 보기 링크가 생김",
-              page.get_attribute(".shop-ig", "href") == "https://www.instagram.com/test_shop_demo/"
+              page.get_attribute(".shop-chip.is-ig", "href") == "https://www.instagram.com/test_shop_demo/"
               and page.inner_text(".shop-addr") == "서울 마포구 테스트로 1",
-              page.get_attribute(".shop-ig", "href"))
+              page.get_attribute(".shop-chip.is-ig", "href"))
 
-        # 15) 키보드로도 추천 선택 — ↓ 로 첫 항목을 짚고 Enter
+        # 15) 키보드로도 추천 선택 — ↓ 로 첫 항목을 짚고 Enter 선택 → Enter 추가
         page.goto(BASE + "#/")
         page.wait_for_selector('[data-act="shop-sheet-open"]')
         page.click('[data-act="shop-sheet-open"]')
@@ -699,6 +706,8 @@ def main():
         page.wait_for_timeout(150)
         check("키보드: ↓ 로 첫 추천이 선택됨", page.locator(".sug.is-on").count() == 1
               and "클라라웨딩" in page.inner_text(".sug.is-on"))
+        page.press("#shop-name-input", "Enter")
+        page.wait_for_timeout(200)
         page.press("#shop-name-input", "Enter")
         page.wait_for_timeout(350)
         t = [x for x in db()["tours"] if x["status"] == "active"][0]

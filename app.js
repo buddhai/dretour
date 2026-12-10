@@ -256,7 +256,7 @@
 
   var db = loadDB();
   var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false,
-    infoSheet: false, sug: [], sugIdx: -1, sugHTML: '' };
+    infoSheet: false, sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
   var activeFit = null;
   var fitObserver = null;
   var saveTimer = null;
@@ -553,7 +553,7 @@
       '<div class="topbar-side topbar-side--end">' +
         (right === 'help'
           ? '<button class="icon-btn" data-act="help" aria-label="사용법">' + SVG.help + '</button>'
-          : '<span class="save-ind" data-save-ind data-state="saved">저장됨</span>') +
+          : '') +
       '</div>' +
       '</header>';
   }
@@ -565,7 +565,7 @@
     var quote = shop.quote.base != null ? won(shop.quote.base) : '견적 미기록';
     var meta = (count ? '드레스 ' + count + '벌' + (favs ? ' · 찜 ' + favs : '') : '기록 전') + ' · ' + quote;
     var no = idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1);
-    return '<button class="shop-card" data-act="go" data-href="#/shop/' + shop.id + '">' +
+    return '<button class="shop-card' + (ui.justAddedId === shop.id ? ' is-just-added' : '') + '" data-act="go" data-href="#/shop/' + shop.id + '">' +
       '<span class="shop-no">' + no + '</span>' +
       '<div class="shop-card-body">' +
         '<span class="shop-name">' + esc(shop.name) + '</span>' +
@@ -580,7 +580,6 @@
     var shops = tour ? tour.shops : [];
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-      '<span class="save-ind" data-save-ind data-state="saved">저장됨</span>' +
       '</header>';
     var lead = '<h1 class="tour-lead">입어 본 드레스를 남기고,<br>샵을 고르세요.</h1>';
     var list = shops.length
@@ -605,17 +604,17 @@
   function shopInfoBlock(shop) {
     var where = shop.addr || '';
     var telLink = shop.tel
-      ? '<a class="shop-tel" href="tel:' + esc(shop.tel.replace(/[^0-9+]/g, '')) + '">' + esc(shop.tel) + '</a>'
+      ? '<a class="shop-chip" href="tel:' + esc(shop.tel.replace(/[^0-9+]/g, '')) + '">' + esc(shop.tel) + '</a>'
       : '';
     var igLine = shop.ig
-      ? '<a class="shop-ig" href="' + esc(shop.ig) + '" target="_blank" rel="noopener">인스타그램 보기<span class="ext">↗</span></a>'
-      : '<button class="shop-ig is-empty" data-act="shop-info-open" data-shop="' + shop.id + '">인스타그램 아이디 넣기</button>';
+      ? '<a class="shop-chip is-ig" href="' + esc(shop.ig) + '" target="_blank" rel="noopener">인스타그램<span class="ext">↗</span></a>'
+      : '<button class="shop-chip is-empty" data-act="shop-info-open" data-shop="' + shop.id + '">인스타 추가</button>';
     return '<div class="shop-info">' +
       '<div class="shop-info-row">' +
-        '<span class="shop-addr">' + esc(where || '위치 미기록') + '</span>' +
+        '<span class="shop-addr' + (where ? '' : ' is-empty') + '">' + esc(where || '위치 미기록') + '</span>' +
         '<button class="shop-edit" data-act="shop-info-open" data-shop="' + shop.id + '" aria-label="샵 정보 수정">수정</button>' +
       '</div>' +
-      '<div class="shop-info-row shop-info-row--act">' + igLine + telLink + '</div>' +
+      '<div class="shop-info-chips">' + igLine + telLink + '</div>' +
       '</div>';
   }
 
@@ -646,7 +645,6 @@
 
     return '<div class="screen">' +
       topbar(shop.name, '#/') +
-      '<p class="dateline shop-line">' + (shop.order) + '번째 샵 · 드레스 ' + dresses.length + '벌' + (favs ? ' · 찜 ' + favs : '') + '</p>' +
       shopInfoBlock(shop) +
       '<button class="card cond-card" data-act="go" data-href="#/shop/' + shop.id + '/conditions">' +
         '<div class="row-between"><span class="card-title">샵 조건</span><span class="chev">›</span></div>' +
@@ -714,7 +712,7 @@
         '<button class="qb-detail" data-act="sheet-open">상세</button>' +
       '</div>' +
       '<div class="fit-foot">' +
-        '<span class="save-ind" data-save-ind data-state="saved">저장됨</span>' +
+        '<span></span>' +
         '<button class="next-link" data-act="next-dress">다음 드레스 ›</button>' +
       '</div>' +
       '</div>';
@@ -2119,10 +2117,11 @@
         '</div>' +
         '<div class="sheet-body sheet-body--shop">' +
           '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-controls="shop-suggest">' +
+          '<div id="shop-picked" class="shop-picked"></div>' +
           '<div id="shop-suggest" class="shop-suggest" role="listbox" aria-label="샵 검색 결과"></div>' +
         '</div>' +
         '<div class="sheet-actions">' +
-          '<button class="btn btn-primary" data-act="add-shop">추가</button>' +
+          '<button id="shop-add-btn" class="btn btn-primary" data-act="add-shop">추가</button>' +
         '</div>' +
       '</div>';
   }
@@ -2171,10 +2170,32 @@
     paintSuggest();
   }
 
+  function renderPickedPreview() {
+    var box = document.getElementById('shop-picked');
+    var btn = document.getElementById('shop-add-btn');
+    if (box) {
+      if (ui.pickedMeta) {
+        box.innerHTML = '<span class="shop-picked-addr">' + esc(ui.pickedMeta.addr || '선택된 샵') + '</span>' +
+          (ui.pickedMeta.ig ? '<span class="shop-picked-ig">인스타 연결됨</span>' : '');
+      } else {
+        box.innerHTML = '';
+      }
+    }
+    if (btn) {
+      btn.textContent = ui.pickedMeta ? (ui.pickedMeta.name + ' 추가') : '추가';
+    }
+  }
+
   function pickSuggestion(dbIdx) {
     var s = SHOP_DB[dbIdx];
     if (!s) return;
-    addShop({ name: s.name, addr: s.addr, tel: s.tel, ig: s.ig });
+    ui.pickedMeta = { name: s.name, addr: s.addr, tel: s.tel, ig: s.ig };
+    var input = document.getElementById('shop-name-input');
+    if (input) input.value = s.name;
+    ui.sug = [];
+    ui.sugIdx = -1;
+    paintSuggest();
+    renderPickedPreview();
   }
 
   function openShopSheet() {
@@ -2183,6 +2204,7 @@
     ui.sug = [];
     ui.sugIdx = -1;
     ui.sugHTML = '';
+    ui.pickedMeta = null;
     root.innerHTML = shopSheetHTML();
     root.classList.add('open', 'sheet-open');
     ui.shopSheet = true;
@@ -2203,6 +2225,7 @@
     ui.sug = [];
     ui.sugIdx = -1;
     ui.sugHTML = '';
+    ui.pickedMeta = null;
   }
 
   /* ------------------------------------------------------- 샵 정보 시트 */
@@ -2337,24 +2360,31 @@
 
   function addShop(meta) {
     var input = document.getElementById('shop-name-input');
-    var name = meta && meta.name ? String(meta.name).trim() : (input ? input.value.trim() : '');
+    var typed = input ? input.value.trim() : '';
+    var useMeta = meta || (ui.pickedMeta && ui.pickedMeta.name === typed ? ui.pickedMeta : null);
+    var name = useMeta && useMeta.name ? String(useMeta.name).trim() : typed;
     if (!name) { if (input) input.focus(); toast('샵 이름이 비어 있어요.'); return; }
     var tour = ensureTour();
+    var newId = uid('s');
     tour.shops.push({
-      id: uid('s'), name: name, order: tour.shops.length + 1,
-      addr: meta && meta.addr ? String(meta.addr) : '',
-      tel: meta && meta.tel ? String(meta.tel) : '',
-      ig: meta && meta.ig ? normalizeIg(meta.ig) : '',
+      id: newId, name: name, order: tour.shops.length + 1,
+      addr: useMeta && useMeta.addr ? String(useMeta.addr) : '',
+      tel: useMeta && useMeta.tel ? String(useMeta.tel) : '',
+      ig: useMeta && useMeta.ig ? normalizeIg(useMeta.ig) : '',
       quote: { base: null, extra: null },
       benefit: { text: '', condition: '', deadline: '', deadlineDayOnly: false },
       close: { time: '' }, memo: '', dresses: [], createdAt: nowISO()
     });
     touchTour(tour);
     if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
+    ui.justAddedId = newId;
+    setTimeout(function () {
+      if (ui.justAddedId === newId) ui.justAddedId = null;
+    }, 1500);
     if (input) input.value = '';
     closeShopSheet();
     render();
-    if (meta) toast(name + ' 추가했어요.');
+    toast(name + ' 추가했어요.');
   }
 
   function actLine(line) {
@@ -2647,7 +2677,14 @@
       saveDraftStorage();
       return;
     }
-    if (t.id === 'shop-name-input') { refreshSuggest(); return; }
+    if (t.id === 'shop-name-input') {
+      if (ui.pickedMeta && t.value.trim() !== ui.pickedMeta.name) {
+        ui.pickedMeta = null;
+        renderPickedPreview();
+      }
+      refreshSuggest();
+      return;
+    }
 
     var field = t.getAttribute('data-cond');
     if (!field) return;
