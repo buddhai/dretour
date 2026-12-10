@@ -65,6 +65,9 @@ with sync_playwright() as p:
           and "샵을 고르세요" in page.inner_text(".tour-lead"))
     check("첫 화면: 날짜·투어 마치기 없음",
           not any(t in page.inner_text(".screen") for t in ("오늘 투어", "지난 투어", "요일", "투어 마치기")))
+    check("첫 화면: 기기 저장 안내 문구 없음",
+          page.locator(".tour-foot").count() == 0
+          and "이 기기에만" not in page.inner_text(".screen"))
     hscroll = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     check("첫 화면: 가로 스크롤 없음 (412px)", hscroll <= 1, hscroll)
     page.screenshot(path=os.path.join(OUT, "dretour-live-v5.png"))
