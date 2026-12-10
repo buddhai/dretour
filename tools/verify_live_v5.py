@@ -60,7 +60,14 @@ with sync_playwright() as p:
 
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(800)
-    check("첫 화면: 바로 샵 목록", page.locator(".screen #shop-name-input").count() == 0
+    check("표지: 첫 진입 시 표지 + 카카오 로그인 UI",
+          page.locator(".cover-screen").count() == 1
+          and page.locator('[data-act="auth-kakao"]').count() == 1)
+    page.screenshot(path=os.path.join(LOCAL, "preview-cover.png"))
+    page.click('[data-act="auth-kakao"]')
+    page.wait_for_selector(".tour-screen")
+    page.wait_for_timeout(300)
+    check("첫 화면: 카카오 시작 후 샵 목록", page.locator(".screen #shop-name-input").count() == 0
           and page.locator('[data-act="shop-sheet-open"]').count() == 1
           and page.locator('[data-act="start"]').count() == 0
           and "샵을 고르세요" in page.inner_text(".tour-lead"))

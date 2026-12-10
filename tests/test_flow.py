@@ -105,8 +105,18 @@ def main():
 
         page.goto(BASE)
         page.wait_for_load_state("networkidle")
+        check("표지: 첫 진입 시 표지 + 카카오 로그인 UI 표시",
+              page.locator(".cover-screen").count() == 1
+              and page.locator(".cover-art").count() == 1
+              and page.locator('[data-act="auth-kakao"]').count() == 1
+              and page.locator('[data-act="auth-guest"]').count() == 1)
+        page.screenshot(path=os.path.join(ROOT, "preview-cover.png"))
+        page.click('[data-act="auth-kakao"]')
+        page.wait_for_selector(".tour-screen")
+        page.wait_for_timeout(150)
+
         first = page.inner_text(".screen")
-        check("첫 화면: 바로 샵 목록(투어 시작 버튼 없음)", page.locator(".screen #shop-name-input").count() == 0
+        check("샵 목록: 카카오 시작 후 바로 샵 목록(투어 시작 버튼 없음)", page.locator(".screen #shop-name-input").count() == 0
               and page.locator('[data-act="shop-sheet-open"]').count() == 1
               and page.locator('[data-act="start"]').count() == 0
               and page.locator('[data-act="resume"]').count() == 0)

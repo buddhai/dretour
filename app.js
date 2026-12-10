@@ -10,6 +10,7 @@
   /* ---------------------------------------------------------------- consts */
   var DB_KEY = 'dretour.v1';
   var DRAFT_KEY = 'dretour.v1.draft';
+  var AUTH_KEY = 'dretour.v1.auth';
 
   var LINE_LABEL = {
     aline: 'A라인', bell: '벨라인', mermaid: '머메이드',
@@ -50,7 +51,8 @@
     download: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10.8M8 11.4l4 4 4-4"/><path d="M4.8 18.4h14.4"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.6" y="8.6" width="10.2" height="10.2" rx="2"/><path d="M15.4 8.6V6.4a2 2 0 0 0-2-2H6.4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2.2"/></svg>',
     help: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M9.8 9.4a2.3 2.3 0 1 1 3.2 2.1c-.7.4-1 1-1 1.8"/><path d="M12 16.6v.5"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l2.9 1.9"/></svg>'
+    clock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l2.9 1.9"/></svg>',
+    kakao: '<svg viewBox="0 0 24 24" width="18" height="18" fill="#191919" aria-hidden="true"><path d="M12 4.2c-4.97 0-9 3.16-9 7.06 0 2.48 1.63 4.66 4.1 5.91l-.84 3.09c-.07.26.22.47.45.32l3.68-2.43c.52.07 1.06.11 1.61.11 4.97 0 9-3.16 9-7.06S16.97 4.2 12 4.2z"/></svg>'
   };
 
   /* ------------------------------------------------------- 샵 사전(shops.js) */
@@ -386,10 +388,22 @@
     return shop.close && shop.close.time ? shop.close.time : '미기록';
   }
 
+  /* ---------------------------------------------------------------- auth */
+  function getAuth() {
+    try { return localStorage.getItem(AUTH_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setAuth(mode) {
+    try {
+      if (mode) localStorage.setItem(AUTH_KEY, mode);
+      else localStorage.removeItem(AUTH_KEY);
+    } catch (e) {}
+  }
+
   /* ---------------------------------------------------------------- router */
   function currentRoute() {
     var h = String(location.hash || '').replace(/^#\/?/, '');
     var parts = h.split('/').filter(Boolean).map(function (p) { return decodeURIComponent(p); });
+    if (parts[0] === 'cover') return { name: 'cover' };
     if (parts[0] === 'tour') return { name: 'tour' };
     if (parts[0] === 'shop' && parts[1]) {
       if (parts[2] === 'conditions') return { name: 'conditions', shopId: parts[1] };
@@ -397,7 +411,7 @@
     }
     if (parts[0] === 'fit' && parts[1]) return { name: 'fit', shopId: parts[1], dressId: parts[2] || 'new' };
     if (parts[0] === 'compare') return { name: 'compare' };
-    return { name: 'tour' };
+    return { name: getAuth() ? 'tour' : 'cover' };
   }
   function routeKey(r) { return [r.name, r.shopId || '', r.dressId || '', r.tourId || ''].join('|'); }
   function go(href) {
@@ -575,11 +589,39 @@
       '</button>';
   }
 
+  function viewCover() {
+    var auth = getAuth();
+    return '<div class="screen cover-screen">' +
+      '<header class="tourbar">' +
+        '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
+      '</header>' +
+      '<div class="cover-copy">' +
+        '<h1 class="cover-title">입어 본 드레스를<br>도안에 남기세요.</h1>' +
+        '<p class="cover-sub">샵별 피팅 스케치부터 견적·조건 비교까지</p>' +
+      '</div>' +
+      '<div class="cover-visual">' +
+        '<img class="cover-art" src="assets/card_aline.png" alt="드레스 라인 스케치" decoding="async">' +
+      '</div>' +
+      '<div class="cover-actions">' +
+        '<button type="button" class="btn btn-kakao" data-act="auth-kakao">' +
+          SVG.kakao + '<span>카카오로 시작하기</span>' +
+        '</button>' +
+        '<button type="button" class="btn btn-cover-guest" data-act="auth-guest">' +
+          (auth === 'kakao' ? '샵 목록으로 돌아가기' : '로그인 없이 둘러보기') +
+        '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
   function viewTour() {
     var tour = activeTour();
     var shops = tour ? tour.shops : [];
+    var auth = getAuth();
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
+      '<button type="button" class="tour-auth-btn' + (auth === 'kakao' ? ' is-kakao' : '') + '" data-act="go" data-href="#/cover">' +
+        (auth === 'kakao' ? '카카오' : '로그인') +
+      '</button>' +
       '</header>';
     var lead = '<h1 class="tour-lead">입어 본 드레스를 남기고,<br>샵을 고르세요.</h1>';
     var list = shops.length
@@ -2316,6 +2358,8 @@
     } else if (r.name === 'conditions') {
       html = viewConditions(r.shopId);
       if (!html) { location.hash = '#/'; return; }
+    } else if (r.name === 'cover') {
+      html = viewCover();
     } else if (r.name === 'tour') {
       html = viewTour();
     } else if (r.name === 'compare') {
@@ -2617,6 +2661,15 @@
     switch (act) {
       case 'go': e.preventDefault(); go(el.getAttribute('data-href')); break;
       case 'back': e.preventDefault(); back(); break;
+      case 'auth-kakao':
+        setAuth('kakao');
+        go('#/tour');
+        toast('카카오 계정으로 시작했어요.');
+        break;
+      case 'auth-guest':
+        if (!getAuth()) setAuth('guest');
+        go('#/tour');
+        break;
       case 'start': break;
       case 'resume': go('#/'); break;
       case 'add-shop': addShop(); break;
