@@ -2,7 +2,7 @@
 """드투어 DRÉTOUR — 390x844 모바일 뷰포트 동작 검증 (Playwright, headless Chromium).
 
 검증 흐름
-  1) 투어 생성 → 샵 2곳 추가
+  1) 첫 화면이 바로 샵 목록 — 샵 이름 입력하면 투어가 자동으로 열리고 샵 카드 생성
   2) 피팅: 라인 선택 전 도안 없음 → 6종 라인 → 도안 표시
   3) 그리기: 꽃 탭·드래그·길게 누르기(중복 없음) → 되돌리기 → 전부 지우기(확인)
   4) 레이스·베일 토글, 빠른 메모·추가금, 상세 시트(넥라인/볼레로/소재/상태/조명/홀딩 사유)
@@ -95,24 +95,43 @@ def main():
 
         page.goto(BASE)
         page.wait_for_load_state("networkidle")
-        check("홈: 첫 화면에 '투어 시작'", page.locator('[data-act="start"]').count() == 1)
-        check("홈: '지난 투어' 보조 진입", page.locator('.btn-quiet:has-text("지난 투어")').count() == 1)
-        check("홈: 보조 안내문구 삭제", page.locator(".hero-sub").count() == 0
-              and page.locator(".home-foot").count() == 1
-              and "로그인과 서버" not in page.inner_text(".screen"))
+        first = page.inner_text(".screen")
+        check("첫 화면: 바로 샵 목록(투어 시작 버튼 없음)", page.locator("#shop-name-input").count() == 1
+              and page.locator('[data-act="start"]').count() == 0
+              and page.locator('[data-act="resume"]').count() == 0)
+        check("첫 화면: 헤더는 워드마크만", page.locator(".tourbar .wordmark").count() == 1
+              and page.locator('.tourbar:has-text("지난 투어")').count() == 0
+              and page.locator(".tourbar .topbar-title").count() == 0)
+        check("첫 화면: 날짜·오늘/지난 투어 구분 없음", not any(x in first for x in ("오늘 투어", "지난 투어", "요일", "월 ", "투어 마치기")), first)
+        check("첫 화면: 한 줄 헤더 카피", page.locator(".tour-lead").count() == 1
+              and "샵을 고르세요" in page.inner_text(".tour-lead"))
+        check("첫 화면: 빈 샵 목록 + 기기 저장 안내", page.locator(".tour-empty").count() == 1
+              and page.locator(".tour-empty-art").count() == 1
+              and page.locator(".tour-foot").count() == 1
+              and page.locator(".bottombar").count() == 0)
 
-        # 1) 투어 → 샵 2곳
-        page.click('[data-act="start"]')
-        page.wait_for_selector("#shop-name-input")
+        # 1) 샵 이름을 넣으면 투어가 열리고 샵 카드까지 — 투어 시작 버튼 없이
         page.fill("#shop-name-input", "메종 레브")
         page.click('[data-act="add-shop"]')
         page.wait_for_timeout(250)
+        seeded = db()["tours"]
+        check("샵 추가: 투어가 자동으로 만들어짐", len(seeded) == 1 and seeded[0]["status"] == "active"
+              and len(seeded[0]["shops"]) == 1 and seeded[0]["shops"][0]["name"] == "메종 레브", seeded)
+        check("샵 추가: 샵 카드와 '방문 샵 1곳'", page.locator(".shop-card").count() == 1
+              and "방문 샵 1곳" in page.inner_text(".screen"))
+        check("샵 카드: 번호 배지 + 한 줄 메타", page.locator(".shop-card .shop-no").count() == 1
+              and page.inner_text(".shop-card .shop-no") == "01"
+              and page.inner_text(".shop-card .shop-meta") == "기록 전 · 견적 미기록"
+              and page.locator(".shop-card .thumb--empty").count() == 0)
+        check("샵 추가: 비교 CTA는 샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
+              and "샵 비교" in page.inner_text(".tour-cta")
+              and "투어 마치기" not in page.inner_text(".screen"))
 
         page.click('[data-act="go"][data-href="#/compare"]')
         page.wait_for_selector(".cmp-cards")
         page.wait_for_timeout(250)
         one = page.inner_text(".screen")
-        check("비교: 한 샵이면 추가 안내", "한 곳뿐" in one and page.locator('button:has-text("오늘 투어에 샵 추가")').count() == 1)
+        check("비교: 한 샵이면 추가 안내", "한 곳뿐" in one and page.locator('button:has-text("샵 추가")').count() == 1)
         page.click('.topbar [data-act="go"]')
         page.wait_for_selector("#shop-name-input")
 
@@ -414,6 +433,9 @@ def main():
               and "예약 요청을 보내지" not in cmp_text and "요약 카드를 저장해 전화" not in cmp_text
               and "이 기기에만 표시" not in cmp_text
               and page.locator(".screen .dateline").count() == 0 and "곳 비교" not in cmp_text)
+        check("비교: 오늘 투어·투어 마치기 라벨 없음", "오늘 투어" not in cmp_text
+              and page.locator('[data-act="end-tour"]').count() == 0
+              and page.locator(".cmp-more").count() == 0)
         check("비교: 결정 왕관 버튼·보류 버튼 없음",
               page.locator(".decide-main").count() == 0 and page.locator(".decide-hold").count() == 0)
 
@@ -481,6 +503,17 @@ def main():
               "메종 레브" in clip and "2,450,000원" in clip and "1픽 ★ 메종 레브" in clip and "추가금 55,000원" in clip,
               clip[:120])
         check("복사: 전화·카톡용 안내 토스트", "복사했어요" in page.inner_text("#toast"))
+
+        # 10) 다시 첫 화면 — 하나로 이어진 샵 목록, 마치기·지난 투어 없음
+        page.goto(BASE + "#/")
+        page.wait_for_selector("#shop-name-input")
+        page.wait_for_timeout(300)
+        last = page.inner_text(".screen")
+        check("샵 목록: 두 샵이 그대로 이어짐", page.locator(".shop-card").count() == 2 and "방문 샵 2곳" in last, last[:120])
+        check("샵 목록: 날짜·투어 구분 없음", not any(x in last for x in ("오늘 투어", "지난 투어", "요일", "투어 마치기")), last[:120])
+        check("샵 목록: 비교 버튼은 샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
+              and page.locator('.tour-cta .btn:has-text("샵 비교")').count() == 1)
+        check("샵 카드: 두 샵 모두 번호 배지", page.eval_on_selector_all(".shop-card .shop-no", "els => els.map(e => e.textContent.trim())") == ["01", "02"])
 
         browser.close()
 

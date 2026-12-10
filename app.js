@@ -172,7 +172,15 @@
           updatedAt: t.updatedAt || nowISO()
         };
       });
-      parsed.activeTourId = parsed.activeTourId || null;
+      /* 지난 투어 구분을 없앴다 — 예전에 마친 투어도 이어서 쓰는 목록으로 합친다 */
+      parsed.tours.forEach(function (t) { t.status = 'active'; });
+      var hasActive = parsed.activeTourId && parsed.tours.some(function (t) { return t.id === parsed.activeTourId; });
+      if (!hasActive) {
+        var latest = parsed.tours.slice().sort(function (a, b) {
+          return String(b.createdAt).localeCompare(String(a.createdAt));
+        })[0];
+        parsed.activeTourId = latest ? latest.id : null;
+      }
       return parsed;
     } catch (e) {
       return newDB();
@@ -321,9 +329,7 @@
     }
     if (parts[0] === 'fit' && parts[1]) return { name: 'fit', shopId: parts[1], dressId: parts[2] || 'new' };
     if (parts[0] === 'compare') return { name: 'compare' };
-    if (parts[0] === 'past' && parts[1]) return { name: 'pastDetail', tourId: parts[1] };
-    if (parts[0] === 'past') return { name: 'past' };
-    return { name: 'home' };
+    return { name: 'tour' };
   }
   function routeKey(r) { return [r.name, r.shopId || '', r.dressId || '', r.tourId || ''].join('|'); }
   function go(href) {
@@ -485,47 +491,17 @@
   }
 
   /* ---------------------------------------------------------------- views */
-  function homeArt() {
-    return '<img class="home-dress" src="assets/sketch_aline.png" alt="" decoding="async">';
-  }
-
-  function viewHome() {
-    var tour = activeTour();
-    var past = db.tours.filter(function (t) { return t.status === 'done'; });
-    var dressCount = tour ? tour.shops.reduce(function (n, s) { return n + s.dresses.length; }, 0) : 0;
-    return '<div class="screen home">' +
-      '<div class="brandbar"><span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-        '<span class="brand-date">' + esc(fmtToday()) + '</span></div>' +
-      '<div class="hero">' +
-        '<h1>입어 본 드레스를<br>라인 도안에 남기고,<br>오늘 샵을 고릅니다.</h1>' +
-      '</div>' +
-      '<div class="home-art">' + homeArt() + '</div>' +
-      (tour ? '<button class="resume-card" data-act="resume">' +
-        '<span class="resume-body">' +
-          '<span class="resume-kicker">이어 쓸 투어</span>' +
-          '<span class="resume-title">' + esc(fmtDate(tour.date)) + ' · ' + tour.shops.length + '곳</span>' +
-        '</span>' +
-        '<span class="resume-badge">' + (dressCount ? '드레스 ' + dressCount + '벌' : '기록 없음') + '</span>' +
-        '<span class="chev">›</span>' +
-      '</button>' : '') +
-      '<div class="home-actions">' +
-        '<button class="btn btn-primary" data-act="' + (tour ? 'resume' : 'start') + '">' + (tour ? '오늘 투어 이어서' : '투어 시작') + '</button>' +
-        '<button class="btn btn-quiet home-secondary" data-act="go" data-href="#/past">지난 투어' + (past.length ? '<span class="count">' + past.length + '</span>' : '') + '</button>' +
-      '</div>' +
-      '<p class="home-foot">이 기기에만 저장돼요.</p>' +
-      '</div>';
-  }
-
   function shopCard(shop, idx) {
+    var count = shop.dresses.length;
     var favs = shop.dresses.filter(function (d) { return d.fav; }).length;
-    var first = sortedDresses(shop)[0];
-    var quotes = shop.quote.base != null ? won(shop.quote.base) : '견적 미기록';
+    var quote = shop.quote.base != null ? won(shop.quote.base) : '견적 미기록';
+    var meta = (count ? '드레스 ' + count + '벌' + (favs ? ' · 찜 ' + favs : '') : '기록 전') + ' · ' + quote;
+    var no = idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1);
     return '<button class="shop-card" data-act="go" data-href="#/shop/' + shop.id + '">' +
-      (first && first.line ? '<canvas class="thumb" data-thumb-shop="' + shop.id + '" data-thumb-dress="' + first.id + '"></canvas>' : '<div class="thumb thumb--empty"></div>') +
+      '<span class="shop-no">' + no + '</span>' +
       '<div class="shop-card-body">' +
-        '<div class="shop-card-top"><span class="shop-name">' + esc(shop.name) + '</span><span class="shop-order">' + (idx + 1) + '번째</span></div>' +
-        '<div class="shop-meta">' + (shop.dresses.length ? '드레스 ' + shop.dresses.length + '벌' + (favs ? ' · 찜 ' + favs : '') : '아직 기록한 드레스 없음') + '</div>' +
-        '<div class="shop-meta">' + esc(quotes) + '</div>' +
+        '<span class="shop-name">' + esc(shop.name) + '</span>' +
+        '<span class="shop-meta">' + esc(meta) + '</span>' +
       '</div>' +
       '<span class="chev">›</span>' +
       '</button>';
@@ -533,25 +509,31 @@
 
   function viewTour() {
     var tour = activeTour();
-    if (!tour) {
-      return '<div class="screen screen--flush">' + topbar('오늘 투어', '#/') +
-        '<div class="empty-card" style="margin-top:28px">오늘 투어가 아직 없어요.</div>' +
-        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="start">투어 시작</button></div></div>';
-    }
-    return '<div class="screen">' +
-      topbar('오늘 투어', '#/') +
-      '<p class="dateline">' + esc(fmtDate(tour.date)) + ' · 방문 예정 ' + tour.shops.length + '곳</p>' +
-      (tour.shops.length
-        ? '<div class="shop-list">' + tour.shops.map(shopCard).join('') + '</div>'
-        : '<div class="empty-card">아직 방문 예정 샵이 없어요.</div>') +
+    var shops = tour ? tour.shops : [];
+    var head = '<header class="tourbar">' +
+      '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
+      '<span class="save-ind" data-save-ind data-state="saved">저장됨</span>' +
+      '</header>';
+    var lead = '<h1 class="tour-lead">입어 본 드레스를 남기고,<br>샵을 고르세요.</h1>';
+    var list = shops.length
+      ? '<p class="tour-count">방문 샵 ' + shops.length + '곳</p>' +
+        '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>'
+      : '<div class="tour-empty">' +
+          '<img class="tour-empty-art" src="assets/card_aline.png" alt="" decoding="async">' +
+          '<p>아직 방문한 샵이 없어요.</p>' +
+        '</div>';
+
+    return '<div class="screen tour-screen">' +
+      head + lead + list +
       '<div class="add-shop">' +
-        '<input id="shop-name-input" class="input" type="text" placeholder="방문 예정 샵 이름" autocomplete="off" enterkeyhint="done">' +
+        '<input id="shop-name-input" class="input" type="text" placeholder="샵 이름" autocomplete="off" enterkeyhint="done">' +
         '<button class="btn btn-outline" data-act="add-shop">추가</button>' +
       '</div>' +
-      '<div class="bottombar">' +
-        '<button class="btn btn-quiet" data-act="end-tour">투어 마치기</button>' +
-        '<button class="btn btn-primary" data-act="go" data-href="#/compare">샵 비교</button>' +
-      '</div>' +
+      (shops.length
+        ? '<div class="tour-art" aria-hidden="true"></div>' +
+          '<div class="tour-cta"><button class="btn btn-primary" data-act="go" data-href="#/compare">샵 비교</button></div>'
+        : '') +
+      '<p class="tour-foot">이 기기에만 저장돼요.</p>' +
       '</div>';
   }
 
@@ -581,7 +563,7 @@
     }).join('');
 
     return '<div class="screen">' +
-      topbar(shop.name, '#/tour') +
+      topbar(shop.name, '#/') +
       '<p class="dateline shop-line">' + (shop.order) + '번째 샵 · 드레스 ' + dresses.length + '벌' + (favs ? ' · 찜 ' + favs : '') + '</p>' +
       '<button class="card cond-card" data-act="go" data-href="#/shop/' + shop.id + '/conditions">' +
         '<div class="row-between"><span class="card-title">샵 조건</span><span class="chev">›</span></div>' +
@@ -738,12 +720,12 @@
   function viewCompare() {
     var tour = activeTour() || latestTour();
     if (!tour || !tour.shops.length) {
-      return '<div class="screen screen--flush">' + topbar('샵 비교', '#/tour') +
+      return '<div class="screen screen--flush">' + topbar('샵 비교', '#/') +
         '<div class="empty-card" style="margin-top:24px">비교할 샵이 아직 없어요.</div>' +
-        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/tour">오늘 투어로 가기</button></div></div>';
+        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가</button></div></div>';
     }
     var shops = tour.shops;
-    var live = tour.status !== 'done';
+    var live = true;
     var pick = pickedShopId(tour);
 
     var sel = (ui.sel ? [ui.sel] : []).filter(function (id) { return shops.some(function (s) { return s.id === id; }); });
@@ -816,24 +798,18 @@
     }
 
     return '<div class="screen compare">' +
-      topbar('샵 비교 · 오늘 투어', '#/tour', 'help') +
+      topbar('샵 비교', '#/', 'help') +
       banner +
       pickChips +
       '<div class="cmp-cards' + (picked.length === 1 ? ' cmp-cards--one' : '') + '">' + picked.map(card).join('') + '</div>' +
       (shops.length < 2
         ? '<div class="empty-card" style="margin-top:14px">비교할 샵이 한 곳뿐이에요.</div>' +
-          '<div class="stack" style="margin-top:12px"><button class="btn btn-outline" data-act="go" data-href="#/tour">오늘 투어에 샵 추가</button></div>'
+          '<div class="stack" style="margin-top:12px"><button class="btn btn-outline" data-act="go" data-href="#/">샵 추가</button></div>'
         : '') +
-      (tour.status === 'done' ? '' :
-        '<div class="cmp-more">' +
-          '<button class="btn btn-outline" data-act="go" data-href="#/tour">샵 더 추가</button>' +
-          '<button class="btn btn-quiet" data-act="end-tour">투어 마치기</button>' +
-        '</div>') +
-      (tour.status === 'done' ? '' :
-        '<div class="cmp-actions">' +
-          '<button class="btn btn-primary cmp-save" data-act="save-summary">' + SVG.download + '요약 카드 저장</button>' +
-          '<button class="btn btn-outline cmp-copy" data-act="copy-summary">' + SVG.copy + '내용 복사</button>' +
-        '</div>') +
+      '<div class="cmp-actions">' +
+        '<button class="btn btn-primary cmp-save" data-act="save-summary">' + SVG.download + '요약 카드 저장</button>' +
+        '<button class="btn btn-outline cmp-copy" data-act="copy-summary">' + SVG.copy + '내용 복사</button>' +
+      '</div>' +
       '</div>';
   }
 
@@ -1024,64 +1000,6 @@
     var t = text;
     while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
     return t + '…';
-  }
-
-  /* ----------------------------------------------------------------- past */
-  function viewPast() {
-    var past = db.tours.filter(function (t) { return t.status === 'done'; })
-      .sort(function (a, b) { return String(b.updatedAt).localeCompare(String(a.updatedAt)); });
-    return '<div class="screen screen--flush">' + topbar('지난 투어', '#/') +
-      (past.length ? past.map(function (t) {
-        var pid = pickedShopId(t);
-        var ps = pid ? t.shops.filter(function (x) { return x.id === pid; })[0] : null;
-        var dec = ps ? '1픽 · ' + ps.name : '1픽 없음';
-        var dc = t.shops.reduce(function (n, s) { return n + s.dresses.length; }, 0);
-        return '<button class="tour-card" data-act="go" data-href="#/past/' + t.id + '">' +
-          '<div class="d">' + esc(fmtDate(t.date)) + '</div>' +
-          '<div class="m">샵 ' + t.shops.length + '곳 · 드레스 ' + dc + '벌</div>' +
-          '<div class="dec">' + esc(dec) + '</div>' +
-          '<span class="chev tour-chev">›</span>' +
-          '</button>';
-      }).join('') : '<div class="empty-card" style="margin-top:20px">아직 지난 투어가 없어요.</div>') +
-      '</div>';
-  }
-
-  function viewPastDetail(tourId) {
-    var tour = db.tours.filter(function (t) { return t.id === tourId; })[0];
-    if (!tour) return null;
-    var pid = pickedShopId(tour);
-    var ps = pid ? tour.shops.filter(function (x) { return x.id === pid; })[0] : null;
-    var dec = ps ? '1픽 · ' + ps.name : '1픽 없음';
-    var shops = tour.shops.map(function (s) {
-      var dl = deadlineInfo(s, false);
-      var dresses = sortedDresses(s).map(function (d) {
-        return '<div class="dress-row dress-row--static">' +
-          (d.line ? '<canvas class="thumb thumb-sm" data-thumb-shop="' + s.id + '" data-thumb-dress="' + d.id + '"></canvas>' : '<div class="thumb thumb-sm thumb--empty"><span>메모</span></div>') +
-          '<div class="dress-body">' +
-            '<div class="dress-title">' + dressName(d.number) + (d.fav ? '<span class="heart">' + SVG.heartFill + '</span>' : '') +
-              (d.hold ? '<span class="mini-hold">보관 중</span>' : '') + '</div>' +
-            '<div class="dress-sub">' + esc(dressTags(d).join(' · ') || '라인 미선택') + '</div>' +
-            (d.memo ? '<div class="dress-memo">' + esc(d.memo) + '</div>' : '') +
-          '</div>' +
-          '</div>';
-      }).join('');
-      return '<div class="past-shop">' +
-        '<h3>' + esc(s.name) + '</h3>' +
-        '<div class="cond-row"><span class="cond-k">기본 견적</span><span class="cond-v">' + won(s.quote.base) + '</span></div>' +
-        '<div class="cond-row"><span class="cond-k">추가금</span><span class="cond-v">' + won(s.quote.extra) + '</span></div>' +
-        '<div class="cond-row"><span class="cond-k">혜택 마감</span><span class="cond-v">' + esc(dl.label) + '</span></div>' +
-        '<div class="cond-row"><span class="cond-k">영업 종료</span><span class="cond-v">' + esc(closeText(s)) + '</span></div>' +
-        (dresses ? '<div class="dress-list" style="margin:12px 0 0">' + dresses + '</div>' : '<p class="tiny" style="margin-top:10px">기록한 드레스 없음</p>') +
-        '</div>';
-    }).join('');
-
-    return '<div class="screen screen--flush">' + topbar('지난 투어', '#/past') +
-      '<p class="dateline">' + esc(fmtDate(tour.date)) + ' · 샵 ' + tour.shops.length + '곳</p>' +
-      '<div class="decided" style="margin-bottom:14px">' +
-        '<span class="decided-k">오늘의 1픽</span><span class="decided-v">' + esc(dec) + '</span>' +
-      '</div>' +
-      shops +
-      '</div>';
   }
 
   /* --------------------------------------------------------------- canvases */
@@ -2127,26 +2045,21 @@
       if (!activeFit || activeFit.shopId !== r.shopId || (activeFit.dressId || 'new') !== r.dressId) {
         ensureFit(r);
       }
-      if (!activeFit) { location.hash = '#/tour'; return; }
+      if (!activeFit) { location.hash = '#/'; return; }
       html = viewFit(r);
-      if (!html) { location.hash = '#/tour'; return; }
+      if (!html) { location.hash = '#/'; return; }
     } else if (r.name === 'shop') {
       html = viewShop(r.shopId);
-      if (!html) { location.hash = '#/tour'; return; }
+      if (!html) { location.hash = '#/'; return; }
     } else if (r.name === 'conditions') {
       html = viewConditions(r.shopId);
-      if (!html) { location.hash = '#/tour'; return; }
+      if (!html) { location.hash = '#/'; return; }
     } else if (r.name === 'tour') {
       html = viewTour();
     } else if (r.name === 'compare') {
       html = viewCompare();
-    } else if (r.name === 'past') {
-      html = viewPast();
-    } else if (r.name === 'pastDetail') {
-      html = viewPastDetail(r.tourId);
-      if (!html) { location.hash = '#/past'; return; }
     } else {
-      html = viewHome();
+      html = viewTour();
     }
 
     app.innerHTML = html;
@@ -2170,15 +2083,17 @@
   }
 
   /* -------------------------------------------------------------- actions */
-  function startTour() {
-    var t = {
+  /* 샵을 처음 추가할 때 투어가 없으면 그 자리에서 만든다 */
+  function ensureTour() {
+    var tour = activeTour();
+    if (tour) return tour;
+    tour = {
       id: uid('t'), date: todayISO(), status: 'active', shops: [], pick: null,
       createdAt: nowISO(), updatedAt: nowISO()
     };
-    db.tours.push(t);
-    db.activeTourId = t.id;
-    saveNow();
-    go('#/tour');
+    db.tours.push(tour);
+    db.activeTourId = tour.id;
+    return tour;
   }
 
   function addShop() {
@@ -2186,8 +2101,7 @@
     if (!input) return;
     var name = input.value.trim();
     if (!name) { input.focus(); toast('샵 이름이 비어 있어요.'); return; }
-    var tour = activeTour();
-    if (!tour) { startTour(); tour = activeTour(); }
+    var tour = ensureTour();
     tour.shops.push({
       id: uid('s'), name: name, order: tour.shops.length + 1,
       quote: { base: null, extra: null },
@@ -2296,23 +2210,6 @@
     if (ui.sheet) closeSheetShell();
     go('#/fit/' + shopId + '/new');
     toast('저장했어요.');
-  }
-
-  function actEndTour() {
-    var tour = activeTour();
-    if (!tour) return;
-    var body = pickedShopId(tour)
-      ? '이 투어를 마치고 지난 투어로 옮길까요? 1픽과 기록은 그대로 남아요.'
-      : '1픽을 남기지 않고 투어를 마칠까요? 지난 투어에서 기록을 다시 볼 수 있어요.';
-    showModal({ title: '투어를 마칠까요?', body: body, confirm: '투어 마치기', cancel: '계속 보기' })
-      .then(function (ok) {
-        if (!ok) return;
-        tour.status = 'done';
-        tour.updatedAt = nowISO();
-        db.activeTourId = null;
-        saveNow();
-        go('#/past/' + tour.id);
-      });
   }
 
   /* 1픽 — 한 곳만 남는 가벼운 표시 (샵에 아무것도 보내지 않음) */
@@ -2447,8 +2344,8 @@
     switch (act) {
       case 'go': e.preventDefault(); go(el.getAttribute('data-href')); break;
       case 'back': e.preventDefault(); back(); break;
-      case 'start': startTour(); break;
-      case 'resume': go('#/tour'); break;
+      case 'start': break;
+      case 'resume': go('#/'); break;
       case 'add-shop': addShop(); break;
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
       case 'line': actLine(el.getAttribute('data-line')); break;
@@ -2456,7 +2353,6 @@
       case 'fav': actFav(); break;
       case 'hold': actHold(); break;
       case 'next-dress': actNextDress(); break;
-      case 'end-tour': actEndTour(); break;
       case 'cmp-pick': actCmpPick(el.getAttribute('data-id')); break;
       case 'pick': actPick(el.getAttribute('data-id')); break;
       case 'save-summary': actSaveSummary(); break;

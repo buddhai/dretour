@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """드투어 라이브 v5 검증 — 412x915 모바일에서 실제 배포본을 눌러 본다.
 
-확인: 200/리소스 오류 0/콘솔·JS 오류 0/6종 스케치 렌더/'1번 드레스' 표기/
-      2.5D 도구(꽃·비즈) 그리기/비교 카드 이미지/캡처 저장.
+확인: 200/리소스 오류 0/콘솔·JS 오류 0/첫 화면이 바로 샵 목록/6종 스케치 렌더/
+      '1번 드레스' 표기/2.5D 도구(꽃·비즈) 그리기/비교 카드 이미지/캡처 저장.
 """
 import hashlib
 import json
@@ -60,15 +60,17 @@ with sync_playwright() as p:
 
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(800)
-    check("홈: 투어 시작 버튼", page.locator('[data-act="start"]').count() == 1)
+    check("첫 화면: 바로 샵 목록", page.locator("#shop-name-input").count() == 1
+          and page.locator('[data-act="start"]').count() == 0
+          and "샵을 고르세요" in page.inner_text(".tour-lead"))
+    check("첫 화면: 날짜·투어 마치기 없음",
+          not any(t in page.inner_text(".screen") for t in ("오늘 투어", "지난 투어", "요일", "투어 마치기")))
     hscroll = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
-    check("홈: 가로 스크롤 없음 (412px)", hscroll <= 1, hscroll)
+    check("첫 화면: 가로 스크롤 없음 (412px)", hscroll <= 1, hscroll)
     page.screenshot(path=os.path.join(OUT, "dretour-live-v5.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5.png"))
 
-    # 투어 → 샵 → 드레스
-    page.click('[data-act="start"]')
-    page.wait_for_selector("#shop-name-input")
+    # 샵 → 드레스
     page.fill("#shop-name-input", "메종 레브")
     page.press("#shop-name-input", "Enter")
     page.wait_for_timeout(400)

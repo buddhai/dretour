@@ -76,38 +76,27 @@ a{color:inherit}
 
 .dateline{font-size:12px;color:var(--ink-3);margin:0 0 14px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 
-/* 홈 — 위에서 아래로 꽉 찬 앱 구도 */
-.home{display:flex;flex-direction:column;min-height:100dvh;padding:8px 16px calc(18px + var(--safe-b))}
-.brandbar{display:flex;align-items:baseline;gap:7px;height:36px;flex:none;padding:0 2px}
-.brand-date{margin-left:auto;font-size:12px;color:var(--ink-3);letter-spacing:0;font-variant-numeric:tabular-nums}
-.hero{padding:12px 2px 0;flex:none}
-.hero h1{font-size:23px;line-height:1.32;font-weight:700;letter-spacing:-.028em;color:var(--ink)}
-.home-art{
-  position:relative;flex:1;min-height:200px;margin:16px 0 14px;
-  display:flex;align-items:center;justify-content:center;
-  background:var(--stage);
-  border-radius:150px 150px 26px 26px;
-  overflow:hidden;padding:26px 8px 22px;
+/* 첫 화면 — 샵 목록 */
+.tour-screen{display:flex;flex-direction:column;padding:10px 16px calc(20px + var(--safe-b))}
+.tourbar{display:flex;align-items:center;gap:8px;height:44px;margin:0 0 6px;padding:0 2px;flex:none}
+.tourbar .save-ind{margin-left:auto}
+.tour-lead{font-size:21px;line-height:1.36;font-weight:700;letter-spacing:-.032em;color:var(--ink);margin:10px 2px 20px;word-break:keep-all}
+.tour-count{font-size:12px;color:var(--ink-3);margin:0 2px 8px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.count{display:inline-block;min-width:18px;padding:1px 5px;margin-left:6px;border-radius:7px;background:var(--surface);color:var(--ink-3);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
+.tour-empty{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;
+  min-height:220px;margin:2px 0 0;padding:22px 20px 18px;
+  background:var(--stage);border-radius:24px;
 }
-.home-dress{max-width:76%;max-height:100%;width:auto;height:auto;display:block;filter:brightness(.9) contrast(1.05)}
-.resume-card{
-  flex:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-  border:0;background:var(--surface);border-radius:18px;padding:15px 16px;
-  cursor:pointer;-webkit-tap-highlight-color:transparent;
-  transition:background .15s ease;
+.tour-empty-art{flex:1;min-height:0;width:auto;max-width:86%;object-fit:contain}
+.tour-empty p{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;flex:none}
+.tour-art{
+  flex:1 1 0;min-height:140px;margin:14px 0 0;opacity:.92;
+  background:url("assets/card_aline.png") center center/contain no-repeat;
 }
-.resume-card:active{background:#eceef1}
-.resume-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.resume-kicker{font-size:12px;font-weight:600;color:var(--ink-3);letter-spacing:-.01em}
-.resume-title{font-size:16px;font-weight:600;letter-spacing:-.022em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.resume-sub{font-size:12px;color:var(--ink-3);margin-top:2px}
-.resume-badge{flex:none;background:var(--paper);color:var(--ink-3);font-size:11px;font-weight:600;border-radius:9px;padding:4px 8px;letter-spacing:-.01em}
-.home-actions{margin-top:12px;display:flex;flex-direction:column;gap:8px;flex:none}
-.home-actions .btn-primary{height:54px;font-size:16px;font-weight:700;border-radius:16px}
-.home-actions .home-secondary{height:48px;border-radius:14px;background:var(--surface);color:var(--ink-2);font-size:14px;font-weight:600}
-.home-actions .home-secondary:active{background:#eceef1}
-.count{display:inline-block;min-width:18px;padding:1px 5px;margin-left:6px;border-radius:7px;background:var(--paper);color:var(--ink-3);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.home-foot{margin-top:14px;font-size:12px;line-height:1.5;color:var(--ink-4);text-align:center;flex:none}
+.tour-cta{margin-top:16px;flex:none}
+.tour-cta .btn{height:52px;font-size:15px;font-weight:700;border-radius:16px}
+.tour-foot{margin:14px 0 0;font-size:11px;line-height:1.5;color:var(--ink-4);text-align:center;letter-spacing:0;flex:none}
 
 /* 버튼 */
 .btn{
@@ -157,16 +146,19 @@ a{color:inherit}
 .shop-list{display:flex;flex-direction:column;gap:8px}
 .shop-card{
   display:flex;align-items:center;gap:12px;width:100%;
-  border:0;border-radius:18px;background:var(--surface-2);
-  padding:12px 14px;text-align:left;cursor:pointer;
+  border:0;border-radius:16px;background:var(--surface-2);
+  padding:13px 14px;text-align:left;cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
 .shop-card:active{background:#f0f2f5}
-.shop-card-body{flex:1;min-width:0}
-.shop-card-top{display:flex;align-items:baseline;gap:6px}
-.shop-name{font-size:17px;font-weight:600;letter-spacing:-.022em}
-.shop-order{font-size:12px;color:var(--ink-4);letter-spacing:.02em;font-weight:400;font-variant-numeric:tabular-nums}
-.shop-meta{font-size:12px;color:var(--ink-3);margin-top:3px}
+.shop-no{
+  flex:none;width:34px;height:34px;border-radius:11px;background:var(--paper);
+  color:var(--ink-3);font-size:12px;font-weight:700;letter-spacing:0;
+  display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;
+}
+.shop-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shop-name{font-size:16px;font-weight:600;letter-spacing:-.022em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shop-meta{font-size:12px;color:var(--ink-3);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .thumb{
   width:52px;height:68px;flex:none;border-radius:12px;background:var(--paper);
   border:0;display:block;
@@ -174,7 +166,7 @@ a{color:inherit}
 .thumb-sm{width:44px;height:56px;border-radius:10px}
 .thumb--empty{display:flex;align-items:center;justify-content:center;color:var(--ink-4);font-size:12px;font-weight:500}
 
-.add-shop{display:flex;gap:8px;margin-top:16px}
+.add-shop{display:flex;gap:8px;margin-top:12px;flex:none}
 .add-shop .input{flex:1;height:48px;border-radius:14px}
 .add-shop .btn{width:auto;padding:0 18px;height:48px;border-radius:14px;font-size:14px;flex:none}
 
@@ -209,7 +201,6 @@ a{color:inherit}
   border:0;border-radius:16px;background:var(--surface-2);text-align:left;cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
-.dress-row--static{cursor:default}
 .dress-row:active{background:#f0f2f5}
 .dress-body{flex:1;min-width:0}
 .dress-title{font-size:14px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
@@ -402,32 +393,6 @@ a{color:inherit}
 }
 .cmp-save{flex:1;height:52px;font-size:15px;font-weight:700;border-radius:16px;letter-spacing:-.01em;gap:6px}
 .cmp-copy{flex:none;width:104px;height:52px;padding:0 8px;font-size:12px;font-weight:600;border-radius:16px;gap:5px}
-.cmp-more{display:flex;gap:6px;margin-top:16px;align-items:center}
-.cmp-more .btn{height:44px;font-size:12px;border-radius:14px;flex:1}
-.cmp-more .btn-quiet{flex:0 0 auto;padding:0 10px;width:auto}
-
-.decided{
-  display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;
-  border:0;background:var(--surface);border-radius:14px;
-  padding:10px 14px;margin-bottom:14px;
-}
-.decided-k{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--ink-3)}
-.decided-v{font-size:14px;font-weight:600;color:var(--ink)}
-.decided-r{font-size:12px;color:var(--ink-2)}
-.decided-t{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-
-/* 지난 투어 */
-.tour-card{
-  position:relative;display:block;width:100%;text-align:left;border:0;border-radius:18px;
-  background:var(--surface-2);padding:16px 44px 16px 16px;cursor:pointer;
-}
-.tour-card + .tour-card{margin-top:8px}
-.tour-card .d{font-size:15px;font-weight:600;letter-spacing:-.02em}
-.tour-card .m{font-size:12px;color:var(--ink-3);margin-top:4px;font-variant-numeric:tabular-nums}
-.tour-card .dec{font-size:12px;margin-top:8px;color:var(--ink-2)}
-.tour-chev{position:absolute;right:16px;top:50%;transform:translateY(-50%)}
-.past-shop{border:0;border-radius:16px;padding:16px;margin-bottom:8px;background:var(--surface-2)}
-.past-shop h3{font-size:14px;font-weight:600;margin-bottom:8px;letter-spacing:-.01em}
 
 /* 하단 바 */
 .bottombar{
