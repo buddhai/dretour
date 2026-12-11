@@ -388,8 +388,11 @@ def main():
         page.wait_for_timeout(250)
         check("헤더: 찜 토글", page.get_attribute(".heart-btn", "aria-pressed") == "true")
 
-        # 5) 다음 드레스
-        page.click('[data-act="next-dress"]')
+        # 5) 저장 후 다음 드레스로 넘어가기 확인
+        page.click('[data-act="save-dress"]')
+        page.wait_for_selector(".modal", timeout=3000)
+        check("저장 모달: 다음 드레스 질문 표시", "다음 드레스로 넘어갈까요?" in page.inner_text(".modal"), page.inner_text(".modal"))
+        page.click('.modal button[data-modal="ok"]')
         page.wait_for_selector(".stage-empty")
         page.wait_for_timeout(250)
         check("다음 드레스: 같은 샵에서 새 벌", "2번 드레스" in page.inner_text(".fit-title"), page.inner_text(".fit-title"))

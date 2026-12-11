@@ -991,7 +991,7 @@
       '<button class="v050-btn-draw' + (ui.drawMode ? ' is-on' : '') + '" data-act="toggle-draw">' +
         '<span class="ti">' + SVG.pen + '</span><span>' + (ui.drawMode ? '완료' : '그리기') + '</span>' +
       '</button>' +
-      '<button class="v050-btn-next" data-act="next-dress">다음 드레스 +</button>' +
+      '<button class="v050-btn-next" data-act="save-dress">저장</button>' +
     '</div>';
 
     return '<div class="fit-screen">' +
@@ -3117,6 +3117,28 @@
     toast('저장했어요.');
   }
 
+  function actSaveDress() {
+    if (!activeFit) return;
+    if (isEmptyDraft(activeFit.data)) {
+      toast('적은 내용이 없어요.');
+      return;
+    }
+    var shopId = activeFit.shopId;
+    var ok = commitFit();
+    if (!ok) { ui.pending = 'next'; return; }
+    ui.pending = null;
+    if (ui.sheet) closeSheetShell();
+    showModal({
+      title: '다음 드레스로 넘어갈까요?',
+      body: '지금 입어 본 드레스를 저장했어요.',
+      confirm: '다음 드레스로',
+      cancel: '드레스샵으로'
+    }).then(function (goNext) {
+      if (goNext) go('#/fit/' + shopId + '/new');
+      else go('#/shop/' + shopId);
+    });
+  }
+
   /* 1픽 — 한 곳만 남는 가벼운 표시 (샵에 아무것도 보내지 않음) */
   function actPick(shopId) {
     var tour = activeTour() || latestTour();
@@ -3454,6 +3476,7 @@
       case 'fav': actFav(); break;
       case 'hold': actHold(); break;
       case 'next-dress': actNextDress(); break;
+      case 'save-dress': actSaveDress(); break;
       case 'cmp-pick': actCmpPick(el.getAttribute('data-id')); break;
       case 'pick': actPick(el.getAttribute('data-id')); break;
       case 'save-summary': actSaveSummary(); break;
