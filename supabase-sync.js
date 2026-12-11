@@ -162,7 +162,9 @@
                 holdReason: d.holdReason || '',
                 lighting: d.lighting || null,
                 lace: !!d.lace,
-                veil: !!d.veil
+                veil: !!d.veil,
+                beads: !!d.beads,
+                skirt: d.skirt || null
               },
               sort_order: d.number || (idx + 1),
               updated_at: new Date().toISOString()
@@ -225,6 +227,8 @@
           lighting: m.lighting || null,
           lace: !!m.lace,
           veil: !!m.veil,
+          beads: !!m.beads,
+          skirt: m.skirt || null,
           extra: typeof f.extra_fee === 'number' ? f.extra_fee : null,
           memo: f.memo || '',
           fav: !!f.liked,

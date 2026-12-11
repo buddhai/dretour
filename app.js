@@ -19,6 +19,7 @@
   var LINE_KEYS = ['aline', 'bell', 'mermaid', 'semimermaid', 'slim', 'empire'];
 
   var NECKLINES = ['브이넥', '스퀘어넥', '하트넥', '라운드넥', '홀터', '오프숄더'];
+  var SKIRTS = ['기본', '풍성', '트레인'];
   var BOLEROS = ['볼레로 없음', '숄 볼레로', '긴팔 볼레로', '케이프', '분리형 슬리브'];
   var FABRICS = ['실크', '새틴', '레이스', '튤', '크레이프'];
   var STATES = ['새것', '샘플', '수선 있음', '오염 있음'];
@@ -173,12 +174,14 @@
       hold: !!d.hold,
       holdReason: typeof d.holdReason === 'string' ? d.holdReason : '',
       neckline: d.neckline || null,
+      skirt: d.skirt || null,
       bolero: d.bolero || null,
       fabric: d.fabric || null,
       condition: d.condition || null,
       lighting: (d.lighting === 'on' || d.lighting === 'off') ? d.lighting : null,
       lace: !!d.lace,
       veil: !!d.veil,
+      beads: !!d.beads,
       extra: d.extra == null ? null : +d.extra,
       memo: typeof d.memo === 'string' ? d.memo : '',
       fav: !!d.fav,
@@ -258,7 +261,7 @@
 
   var db = loadDB();
   var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false,
-    infoSheet: false, shopEdit: false, sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
+    infoSheet: false, shopEdit: false, fitTab: null, sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
   var activeFit = null;
   var fitObserver = null;
   var saveTimer = null;
@@ -353,13 +356,15 @@
   function dressTags(d) {
     var t = [];
     if (d.line) t.push(LINE_LABEL[d.line]);
-    [d.neckline, d.fabric, d.bolero, d.condition].forEach(function (v) { if (v) t.push(v); });
+    [d.fabric, d.neckline, (d.skirt && d.skirt !== '기본' ? d.skirt : null),
+      (d.bolero && d.bolero !== '볼레로 없음' ? d.bolero : null),
+      (d.beads ? '잔잔비즈' : null), d.condition].forEach(function (v) { if (v) t.push(v); });
     return t;
   }
   function isEmptyDraft(d) {
     return !d.line && !String(d.memo || '').trim() && (!d.actions || !d.actions.length) &&
-      !d.fav && !d.hold && !d.neckline && !d.bolero && !d.fabric && !d.condition &&
-      !d.lighting && !d.lace && !d.veil && d.extra == null;
+      !d.fav && !d.hold && !d.neckline && !d.skirt && !d.bolero && !d.fabric && !d.condition &&
+      !d.lighting && !d.lace && !d.veil && !d.beads && d.extra == null;
   }
   function cloneActions(actions) {
     return (actions || []).map(function (a) {
@@ -430,8 +435,8 @@
   /* ------------------------------------------------------- fit draft cycle */
   function blankDraft() {
     return {
-      line: null, hold: false, holdReason: '', neckline: null, bolero: null, fabric: null,
-      condition: null, lighting: null, lace: false, veil: false, extra: null,
+      line: null, hold: false, holdReason: '', neckline: null, skirt: null, bolero: null, fabric: null,
+      condition: null, lighting: null, lace: false, veil: false, beads: false, extra: null,
       memo: '', fav: false, actions: []
     };
   }
@@ -449,9 +454,9 @@
         existing: true,
         data: {
           line: dress.line, hold: dress.hold, holdReason: dress.holdReason,
-          neckline: dress.neckline, bolero: dress.bolero, fabric: dress.fabric,
+          neckline: dress.neckline, skirt: dress.skirt, bolero: dress.bolero, fabric: dress.fabric,
           condition: dress.condition, lighting: dress.lighting,
-          lace: dress.lace, veil: dress.veil, extra: dress.extra,
+          lace: dress.lace, veil: dress.veil, beads: !!dress.beads, extra: dress.extra,
           memo: dress.memo, fav: dress.fav,
           actions: (dress.drawing.actions || []).map(function (a) {
             return { tool: a.tool, pts: a.pts.map(function (p) { return { x: p.x, y: p.y }; }) };
@@ -471,10 +476,10 @@
               line: LINE_KEYS.indexOf(stored.data.line) >= 0 ? stored.data.line : null,
               hold: !!stored.data.hold,
               holdReason: stored.data.holdReason || '',
-              neckline: stored.data.neckline || null, bolero: stored.data.bolero || null,
+              neckline: stored.data.neckline || null, skirt: stored.data.skirt || null, bolero: stored.data.bolero || null,
               fabric: stored.data.fabric || null, condition: stored.data.condition || null,
               lighting: stored.data.lighting || null,
-              lace: !!stored.data.lace, veil: !!stored.data.veil,
+              lace: !!stored.data.lace, veil: !!stored.data.veil, beads: !!stored.data.beads,
               extra: stored.data.extra == null ? null : +stored.data.extra,
               memo: stored.data.memo || '', fav: !!stored.data.fav,
               actions: Array.isArray(stored.data.actions) ? stored.data.actions : []
@@ -492,9 +497,9 @@
     if (!dress) return;
     var d = fit.data;
     dress.line = d.line; dress.hold = !!d.hold; dress.holdReason = d.holdReason || '';
-    dress.neckline = d.neckline; dress.bolero = d.bolero; dress.fabric = d.fabric;
+    dress.neckline = d.neckline; dress.skirt = d.skirt; dress.bolero = d.bolero; dress.fabric = d.fabric;
     dress.condition = d.condition; dress.lighting = d.lighting;
-    dress.lace = !!d.lace; dress.veil = !!d.veil;
+    dress.lace = !!d.lace; dress.veil = !!d.veil; dress.beads = !!d.beads;
     dress.extra = d.extra == null ? null : +d.extra;
     dress.memo = d.memo; dress.fav = !!d.fav;
     dress.drawing = { version: 1, actions: cloneActions(d.actions) };
@@ -809,10 +814,44 @@
         (t.icon ? '<span class="ti">' + SVG[t.icon] + '</span>' : '') + '<span>' + t.label + '</span></button>';
     }).join('');
 
+    var attrSpec = [
+      { key: 'fabric', label: '질감', list: FABRICS },
+      { key: 'neckline', label: '탑', list: NECKLINES },
+      { key: 'skirt', label: '치마', list: SKIRTS },
+      { key: 'bolero', label: '소매', list: BOLEROS }
+    ];
+    var attrRow = attrSpec.map(function (a) {
+      var val = d[a.key];
+      var isDef = !val || (a.key === 'skirt' && val === '기본') || (a.key === 'bolero' && val === '볼레로 없음');
+      var open = ui.fitTab === a.key;
+      var text = isDef ? a.label : (val === '분리형 슬리브' ? '슬리브' : val.replace(' 볼레로', ''));
+      return '<button class="attr-chip' + (!isDef ? ' is-set' : '') + (open ? ' is-open' : '') + '" data-act="attr-tab" data-tab="' + a.key + '" aria-expanded="' + open + '">' +
+        '<span>' + esc(text) + '</span><span class="attr-caret">' + (open ? '▴' : '▾') + '</span></button>';
+    }).join('') +
+      '<button class="attr-chip' + (d.beads ? ' is-set' : '') + '" data-act="beads-toggle" aria-pressed="' + (!!d.beads) + '">잔잔비즈</button>';
+
+    var activeSpec = null;
+    for (var ai = 0; ai < attrSpec.length; ai++) if (attrSpec[ai].key === ui.fitTab) activeSpec = attrSpec[ai];
+    var attrSub = activeSpec
+      ? '<div class="attr-sub">' + activeSpec.list.map(function (v) {
+          var on = d[activeSpec.key] === v;
+          return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="attr-opt" data-key="' + activeSpec.key + '" data-value="' + esc(v) + '" aria-pressed="' + on + '">' + esc(v) + '</button>';
+        }).join('') + '</div>'
+      : '';
+
+    var tagParts = [LINE_LABEL[d.line]];
+    if (d.fabric) tagParts.push(d.fabric);
+    if (d.neckline) tagParts.push(d.neckline);
+    if (d.skirt && d.skirt !== '기본') tagParts.push(d.skirt);
+    if (d.bolero && d.bolero !== '볼레로 없음') tagParts.push(d.bolero);
+    if (d.beads) tagParts.push('잔잔비즈');
+    if (d.lace) tagParts.push('레이스');
+    if (d.veil) tagParts.push('베일');
+
     var stage = d.line
       ? '<canvas id="base" class="stage-canvas"></canvas>' +
         '<canvas id="ink" class="stage-canvas layer-ink"></canvas>' +
-        '<span class="stage-tag">' + (d.lace ? '레이스 · ' : '') + LINE_LABEL[d.line] + (d.veil ? ' · 베일' : '') + '</span>'
+        '<span class="stage-tag">' + esc(tagParts.join(' · ')) + '</span>'
       : '<div class="stage-empty">' +
           '<span class="empty-line"></span>' +
           '<p>라인을 고르면 도안이 떠요</p>' +
@@ -827,6 +866,8 @@
       '</header>' +
       '<div class="stage">' + stage + '</div>' +
       '<div class="fit-bar">' +
+        '<div class="attr-row">' + attrRow + '</div>' +
+        attrSub +
         '<div class="line-row">' + lineChips + '</div>' +
         '<div class="tool-row">' + toolChips + '</div>' +
       '</div>' +
@@ -1974,6 +2015,318 @@
     }
   }
 
+  /* ------------------------------------------------- 도안 실시간 커스텀 레이어 */
+  function mapRowRange(map, t, v) {
+    if (!map) return null;
+    var yIdx = Math.round(v * (MAP_H - 1));
+    if (yIdx < 0) yIdx = 0;
+    if (yIdx >= MAP_H) yIdx = MAP_H - 1;
+    var half = map.half[yIdx];
+    if (!isNum(half) || half <= 0.01) return null;
+    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
+    var cx = t.ox + map.center[yIdx] * dw;
+    var lx = t.ox + (map.center[yIdx] - half) * dw;
+    var rx = t.ox + (map.center[yIdx] + half) * dw;
+    var y = t.oy + v * dh;
+    return { lx: lx, rx: rx, cx: cx, hw: (rx - lx) * 0.5, y: y };
+  }
+
+  function paintSkirt(ctx, w, h, line, skirt, opts) {
+    if (!skirt || skirt === '기본') return;
+    var map = dressMaps[line] || buildDressMap(line);
+    if (!map) return;
+    dressMaps[line] = map;
+    var t = frameOf(line, w, h, opts);
+    var rWaist = mapRowRange(map, t, 0.30);
+    var rMid = mapRowRange(map, t, 0.58);
+    var rHem = mapRowRange(map, t, 0.84);
+    if (!rWaist || !rMid || !rHem) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (skirt === '풍성') {
+      var expand = rHem.hw * 0.24;
+      ctx.fillStyle = 'rgba(244,245,248,0.55)';
+      ctx.strokeStyle = 'rgba(66,68,76,0.55)';
+      ctx.lineWidth = Math.max(1.0, w * 0.0028);
+      /* 왼쪽 볼륨 오버레이어 */
+      ctx.beginPath();
+      ctx.moveTo(rWaist.lx, rWaist.y);
+      ctx.bezierCurveTo(rMid.lx - expand * 0.85, rMid.y, rHem.lx - expand * 1.15, rHem.y - expand * 0.2, rHem.lx - expand, rHem.y + expand * 0.14);
+      ctx.quadraticCurveTo(rHem.cx - rHem.hw * 0.35, rHem.y + expand * 0.32, rHem.cx, rHem.y + expand * 0.18);
+      ctx.stroke();
+      /* 오른쪽 볼륨 오버레이어 */
+      ctx.beginPath();
+      ctx.moveTo(rWaist.rx, rWaist.y);
+      ctx.bezierCurveTo(rMid.rx + expand * 0.85, rMid.y, rHem.rx + expand * 1.15, rHem.y - expand * 0.2, rHem.rx + expand, rHem.y + expand * 0.14);
+      ctx.quadraticCurveTo(rHem.cx + rHem.hw * 0.35, rHem.y + expand * 0.32, rHem.cx, rHem.y + expand * 0.18);
+      ctx.stroke();
+      /* 2단 프릴 결선 */
+      ctx.strokeStyle = 'rgba(84,86,94,0.34)';
+      ctx.lineWidth = Math.max(0.7, w * 0.0018);
+      ctx.beginPath();
+      ctx.moveTo(rHem.lx - expand * 0.72, rHem.y - expand * 0.14);
+      ctx.quadraticCurveTo(rHem.cx, rHem.y + expand * 0.14, rHem.rx + expand * 0.72, rHem.y - expand * 0.14);
+      ctx.stroke();
+    } else if (skirt === '트레인') {
+      var drop = rHem.hw * 0.42;
+      var sweep = rHem.hw * 0.34;
+      ctx.strokeStyle = 'rgba(68,70,78,0.56)';
+      ctx.lineWidth = Math.max(1.0, w * 0.0028);
+      ctx.beginPath();
+      ctx.moveTo(rMid.rx, rMid.y + drop * 0.2);
+      ctx.bezierCurveTo(rHem.rx + sweep * 0.9, rHem.y + drop * 0.25, rHem.rx + sweep * 1.15, rHem.y + drop * 0.88, rHem.cx + sweep * 0.65, rHem.y + drop);
+      ctx.bezierCurveTo(rHem.cx, rHem.y + drop * 1.08, rHem.lx - sweep * 0.3, rHem.y + drop * 0.65, rHem.lx - sweep * 0.18, rHem.y + drop * 0.16);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(88,90,98,0.30)';
+      ctx.lineWidth = Math.max(0.7, w * 0.0018);
+      ctx.beginPath();
+      ctx.moveTo(rHem.cx + rHem.hw * 0.35, rHem.y + drop * 0.15);
+      ctx.quadraticCurveTo(rHem.rx + sweep * 0.45, rHem.y + drop * 0.55, rHem.cx + sweep * 0.32, rHem.y + drop * 0.86);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function paintFabric(ctx, w, h, line, fabric, opts) {
+    if (!fabric) return;
+    var map = dressMaps[line] || buildDressMap(line);
+    if (!map) return;
+    dressMaps[line] = map;
+    var t = frameOf(line, w, h, opts);
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (fabric === '실크' || fabric === '새틴') {
+      var cols = fabric === '새틴' ? [-0.46, -0.14, 0.22, 0.52] : [-0.36, 0.12, 0.44];
+      for (var c = 0; c < cols.length; c++) {
+        ctx.beginPath();
+        var started = false;
+        for (var v = 0.18; v <= 0.84; v += 0.03) {
+          var r = mapRowRange(map, t, v);
+          if (!r) continue;
+          var px = r.cx + r.hw * cols[c];
+          if (!started) { ctx.moveTo(px, r.y); started = true; }
+          else ctx.lineTo(px, r.y);
+        }
+        ctx.strokeStyle = fabric === '새틴' ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.52)';
+        ctx.lineWidth = Math.max(2.2, w * (fabric === '새틴' ? 0.011 : 0.0075));
+        ctx.stroke();
+      }
+    } else if (fabric === '튤') {
+      ctx.strokeStyle = 'rgba(92,94,104,0.28)';
+      ctx.lineWidth = Math.max(0.65, w * 0.0016);
+      for (var k = 0; k < 4; k++) {
+        var v0 = 0.30 + k * 0.13;
+        var r0 = mapRowRange(map, t, v0);
+        if (!r0) continue;
+        ctx.beginPath();
+        ctx.moveTo(r0.lx + r0.hw * 0.08, r0.y);
+        ctx.quadraticCurveTo(r0.cx, r0.y + r0.hw * 0.16, r0.rx - r0.hw * 0.08, r0.y - r0.hw * 0.04);
+        ctx.stroke();
+      }
+    } else if (fabric === '크레이프') {
+      ctx.strokeStyle = 'rgba(72,74,82,0.28)';
+      ctx.lineWidth = Math.max(0.75, w * 0.0018);
+      [-0.24, 0.24].forEach(function (off) {
+        ctx.beginPath();
+        var started = false;
+        for (var v = 0.24; v <= 0.82; v += 0.04) {
+          var r = mapRowRange(map, t, v);
+          if (!r) continue;
+          var px = r.cx + r.hw * off;
+          if (!started) { ctx.moveTo(px, r.y); started = true; }
+          else ctx.lineTo(px, r.y);
+        }
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  }
+
+  function paintNeckline(ctx, w, h, line, neckline, opts) {
+    if (!neckline || neckline === '하트넥') return;
+    var meta = sketchMeta && sketchMeta[line];
+    if (!meta || !meta.neck || meta.neck.length < 3) return;
+    var t = frameOf(line, w, h, opts);
+    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
+    var n0 = meta.neck[0];
+    var nMid = meta.neck[Math.floor(meta.neck.length / 2)];
+    var nEnd = meta.neck[meta.neck.length - 1];
+    var lx = t.ox + n0[0] * dw, ly = t.oy + n0[1] * dh;
+    var cx = t.ox + nMid[0] * dw, cy = t.oy + nMid[1] * dh;
+    var rx = t.ox + nEnd[0] * dw, ry = t.oy + nEnd[1] * dh;
+    var bw = rx - lx;
+    if (bw <= 4) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    /* 기존 튜브탑/하트 상단 중앙부를 부드럽게 정리해 새 네크라인이 깔끔하게 보이도록 */
+    if (neckline === '브이넥' || neckline === '스퀘어넥' || neckline === '라운드넥' || neckline === '홀터') {
+      ctx.fillStyle = 'rgba(246,247,249,0.88)';
+      ctx.beginPath();
+      ctx.ellipse(cx, Math.min(ly, ry) + bw * 0.04, bw * 0.48, bw * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = 'rgba(46,48,56,0.78)';
+    ctx.lineWidth = Math.max(1.1, w * 0.0032);
+
+    if (neckline === '브이넥') {
+      var strapY = Math.min(ly, ry) - bw * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(lx + bw * 0.10, strapY);
+      ctx.lineTo(lx + bw * 0.04, ly + bw * 0.03);
+      ctx.lineTo(cx, cy + bw * 0.36);
+      ctx.lineTo(rx - bw * 0.04, ry + bw * 0.03);
+      ctx.lineTo(rx - bw * 0.10, strapY);
+      ctx.stroke();
+    } else if (neckline === '스퀘어넥') {
+      var sqTop = Math.min(ly, ry) - bw * 0.34;
+      var sqBot = Math.max(ly, ry) + bw * 0.16;
+      ctx.beginPath();
+      ctx.moveTo(lx + bw * 0.08, sqTop);
+      ctx.lineTo(lx + bw * 0.10, sqBot);
+      ctx.lineTo(rx - bw * 0.10, sqBot);
+      ctx.lineTo(rx - bw * 0.08, sqTop);
+      ctx.stroke();
+    } else if (neckline === '라운드넥') {
+      var rdTop = Math.min(ly, ry) - bw * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(lx + bw * 0.08, rdTop);
+      ctx.lineTo(lx + bw * 0.06, ly + bw * 0.04);
+      ctx.quadraticCurveTo(cx, cy + bw * 0.34, rx - bw * 0.06, ry + bw * 0.04);
+      ctx.lineTo(rx - bw * 0.08, rdTop);
+      ctx.stroke();
+    } else if (neckline === '오프숄더') {
+      var armOut = bw * 0.34;
+      ctx.fillStyle = 'rgba(246,247,249,0.72)';
+      ctx.beginPath();
+      ctx.moveTo(lx - armOut, ly + bw * 0.06);
+      ctx.quadraticCurveTo(cx, cy + bw * 0.22, rx + armOut, ry + bw * 0.06);
+      ctx.lineTo(rx + armOut * 0.88, ry + bw * 0.22);
+      ctx.quadraticCurveTo(cx, cy + bw * 0.36, lx - armOut * 0.88, ly + bw * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (neckline === '홀터') {
+      var neckY = Math.min(ly, ry) - bw * 0.44;
+      ctx.beginPath();
+      ctx.moveTo(lx + bw * 0.04, ly + bw * 0.06);
+      ctx.quadraticCurveTo(cx - bw * 0.12, neckY + bw * 0.2, cx - bw * 0.08, neckY);
+      ctx.lineTo(cx + bw * 0.08, neckY);
+      ctx.quadraticCurveTo(cx + bw * 0.12, neckY + bw * 0.2, rx - bw * 0.04, ry + bw * 0.06);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function paintBolero(ctx, w, h, line, bolero, opts) {
+    if (!bolero || bolero === '볼레로 없음') return;
+    var meta = sketchMeta && sketchMeta[line];
+    if (!meta || !meta.neck || meta.neck.length < 3) return;
+    var t = frameOf(line, w, h, opts);
+    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
+    var n0 = meta.neck[0];
+    var nMid = meta.neck[Math.floor(meta.neck.length / 2)];
+    var nEnd = meta.neck[meta.neck.length - 1];
+    var lx = t.ox + n0[0] * dw, ly = t.oy + n0[1] * dh;
+    var cx = t.ox + nMid[0] * dw, cy = t.oy + nMid[1] * dh;
+    var rx = t.ox + nEnd[0] * dw, ry = t.oy + nEnd[1] * dh;
+    var bw = rx - lx;
+    if (bw <= 4) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(62,64,72,0.58)';
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = Math.max(0.95, w * 0.0026);
+
+    if (bolero === '긴팔 볼레로') {
+      var shY = Math.min(ly, ry) - bw * 0.28;
+      var wristY = ly + bw * 1.65;
+      [-1, 1].forEach(function (dir) {
+        var sx = dir < 0 ? lx : rx;
+        var sy = dir < 0 ? ly : ry;
+        ctx.beginPath();
+        ctx.moveTo(sx - dir * bw * 0.12, shY);
+        ctx.bezierCurveTo(sx + dir * bw * 0.28, shY + bw * 0.12, sx + dir * bw * 0.42, sy + bw * 0.8, sx + dir * bw * 0.46, wristY);
+        ctx.lineTo(sx + dir * bw * 0.28, wristY + bw * 0.04);
+        ctx.quadraticCurveTo(sx + dir * bw * 0.14, sy + bw * 0.75, sx, sy + bw * 0.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else if (bolero === '숄 볼레로') {
+      var shL = lx - bw * 0.32, shR = rx + bw * 0.32;
+      ctx.beginPath();
+      ctx.moveTo(shL, ly - bw * 0.14);
+      ctx.quadraticCurveTo(cx, cy - bw * 0.26, shR, ry - bw * 0.14);
+      ctx.quadraticCurveTo(shR + bw * 0.06, ry + bw * 0.22, cx + bw * 0.26, cy + bw * 0.26);
+      ctx.quadraticCurveTo(cx, cy + bw * 0.12, cx - bw * 0.26, cy + bw * 0.26);
+      ctx.quadraticCurveTo(shL - bw * 0.06, ly + bw * 0.22, shL, ly - bw * 0.14);
+      ctx.fill();
+      ctx.stroke();
+    } else if (bolero === '케이프') {
+      var cShY = Math.min(ly, ry) - bw * 0.24;
+      var cBot = ly + bw * 2.0;
+      ctx.beginPath();
+      ctx.moveTo(lx - bw * 0.14, cShY);
+      ctx.bezierCurveTo(lx - bw * 0.62, ly + bw * 0.48, lx - bw * 0.68, cBot * 0.85, lx - bw * 0.34, cBot);
+      ctx.quadraticCurveTo(lx - bw * 0.24, cBot + bw * 0.04, lx - bw * 0.22, cBot - bw * 0.38);
+      ctx.moveTo(rx + bw * 0.14, cShY);
+      ctx.bezierCurveTo(rx + bw * 0.62, ry + bw * 0.48, rx + bw * 0.68, cBot * 0.85, rx + bw * 0.34, cBot);
+      ctx.quadraticCurveTo(rx + bw * 0.24, cBot + bw * 0.04, rx + bw * 0.22, cBot - bw * 0.38);
+      ctx.stroke();
+    } else if (bolero === '분리형 슬리브') {
+      [-1, 1].forEach(function (dir) {
+        var sx = dir < 0 ? lx : rx;
+        var sy = dir < 0 ? ly : ry;
+        ctx.beginPath();
+        ctx.ellipse(sx + dir * bw * 0.22, sy + bw * 0.42, bw * 0.15, bw * 0.34, dir * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  }
+
+  function paintFineBeads(ctx, w, h, line, opts) {
+    var map = dressMaps[line] || buildDressMap(line);
+    if (!map) return;
+    dressMaps[line] = map;
+    var t = frameOf(line, w, h, opts);
+    ctx.save();
+    for (var i = 0; i < 88; i++) {
+      var v = 0.14 + hash01(i * 1.73, 9.1) * 0.70;
+      var r = mapRowRange(map, t, v);
+      if (!r) continue;
+      var xr = (hash01(i * 3.17, 4.7) - 0.5) * 1.72;
+      var px = r.cx + r.hw * xr;
+      var py = r.y + (hash01(i * 2.11, 7.3) - 0.5) * 8;
+      var rad = Math.max(0.75, w * (0.0018 + 0.0014 * hash01(i, 2.3)));
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(84,88,98,0.48)';
+      ctx.lineWidth = Math.max(0.45, w * 0.001);
+      ctx.stroke();
+      if (i % 7 === 0) {
+        var sp = rad * 2.6;
+        ctx.beginPath();
+        ctx.moveTo(px - sp, py); ctx.lineTo(px + sp, py);
+        ctx.moveTo(px, py - sp); ctx.lineTo(px, py + sp);
+        ctx.strokeStyle = 'rgba(110,114,126,0.52)';
+        ctx.lineWidth = Math.max(0.4, w * 0.0009);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function paintSceneBase(ctx, w, h, dress, opts) {
     opts = opts || {};
     ctx.clearRect(0, 0, w, h);
@@ -1983,8 +2336,13 @@
       return;
     }
     if (dress.veil) paintVeil(ctx, w, h, dress.line, opts);
+    paintSkirt(ctx, w, h, dress.line, dress.skirt, opts);
     drawSketch(ctx, w, h, dress.line, { boost: true });
-    if (dress.lace) paintLace(ctx, w, h, dress.line, opts);
+    paintFabric(ctx, w, h, dress.line, dress.fabric, opts);
+    if (dress.lace || dress.fabric === '레이스') paintLace(ctx, w, h, dress.line, opts);
+    paintNeckline(ctx, w, h, dress.line, dress.neckline, opts);
+    paintBolero(ctx, w, h, dress.line, dress.bolero, opts);
+    if (dress.beads) paintFineBeads(ctx, w, h, dress.line, opts);
   }
 
   function paintThumbs() {
@@ -2736,12 +3094,36 @@
     render();
   }
 
+  function actAttrTab(tab) {
+    ui.fitTab = ui.fitTab === tab ? null : tab;
+    render();
+  }
+
+  function actAttrOpt(key, value) {
+    if (!activeFit) return;
+    activeFit.data[key] = activeFit.data[key] === value ? null : value;
+    ui.fitTab = null;
+    snapshotFit();
+    saveDraftStorage();
+    render();
+  }
+
+  function actBeadsToggle() {
+    if (!activeFit) return;
+    if (!activeFit.data.line) { toast('라인을 먼저 골라요.'); return; }
+    activeFit.data.beads = !activeFit.data.beads;
+    snapshotFit();
+    saveDraftStorage();
+    render();
+  }
+
   function actSheetOpt(key, value) {
     if (!activeFit) return;
     activeFit.data[key] = activeFit.data[key] === value ? null : value;
     snapshotFit();
     saveDraftStorage();
     openSheet();
+    repaintSketches();
   }
 
   function actSheetLight(value) {
@@ -2874,6 +3256,9 @@
       case 'shop-sheet-open': openShopSheet(); break;
       case 'shop-sheet-close': closeShopSheet(); break;
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
+      case 'attr-tab': actAttrTab(el.getAttribute('data-tab')); break;
+      case 'attr-opt': actAttrOpt(el.getAttribute('data-key'), el.getAttribute('data-value')); break;
+      case 'beads-toggle': actBeadsToggle(); break;
       case 'line': actLine(el.getAttribute('data-line')); break;
       case 'tool': actTool(el.getAttribute('data-tool')); break;
       case 'fav': actFav(); break;
