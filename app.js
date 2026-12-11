@@ -486,6 +486,7 @@
     var parts = h.split('/').filter(Boolean).map(function (p) { return decodeURIComponent(p); });
     if (parts[0] === 'cover') return { name: 'cover' };
     if (parts[0] === 'tour') return { name: 'tour' };
+    if (parts[0] === 'explore') return { name: 'explore' };
     if (parts[0] === 'my') return { name: 'my' };
     if (parts[0] === 'shop' && parts[1]) {
       if (parts[2] === 'conditions') return { name: 'conditions', shopId: parts[1] };
@@ -726,39 +727,187 @@
     '</div>';
   }
 
+  var TIP_ITEMS = [
+    {
+      tag: '본식 · 촬영',
+      title: '홀 조명으로 고르는 실크 vs 비즈',
+      sub: '채플·하우스 vs 호텔 어두운 홀',
+      body: '• 밝은 채플·하우스·야외 홀: 자연광과 밝은 조명 아래선 미카도·실크의 광택과 드레이프가 선명하게 살아요.\n• 어두운 호텔·컨벤션 홀: 스포트라이트가 강하므로 잔잔비즈·진주·입체 레이스가 반짝임을 잡아줘요.\n• 본식/촬영 구분: 촬영용은 과감한 머메이드·컬러·볼레로 변형이 좋고, 본식용은 버진로드 뒤태(트레인·베일)를 꼭 확인하세요.'
+    },
+    {
+      tag: '예산 체크',
+      title: '투어 전 꼭 묻는 숨은 추가금',
+      sub: '헬퍼비 · 상위라인 · 가봉비 정리',
+      body: '• 헬퍼비: 기본 견적과 별도로 현장에서 25~35만 원 내외(교통·식대 별도 여부 확인).\n• 상위 라인·신상 추가금: 블랙라벨/수입/신상 라인 지정 시 30~100만 원대 추가금이 붙을 수 있어요.\n• 기타 부속: 2부 유색 드레스, 피팅비(샵당 5.5~11만 원), 촬영·본식 가봉비 포함 여부를 조건 메모에 적어두세요.'
+    },
+    {
+      tag: '체형 보완',
+      title: '팔뚝·부유방 커버 넥라인 조합',
+      sub: '오프숄더 · 브이넥 · 볼레로 변형',
+      body: '• 팔뚝·부유방 커버: 오프숄더, 캡소매, 또는 시스루 긴팔 볼레로가 자연스럽게 시선을 분산해요.\n• 목·어깨선 살리기: 브이넥·하트 탑·스퀘어넥은 쇄골을 시원하게 드러내 상체가 슬림해 보여요.\n• 촬영 변형 팁: 한 벌에 볼레로·케이프·오버스커트를 2~3가지 얹어볼 수 있는지 상담 때 물어보세요.'
+    },
+    {
+      tag: '투어 실전',
+      title: '당일 지정 혜택과 도안 기록법',
+      sub: '촬영 불가 대응 · 홀딩 번호 남기기',
+      body: '• 당일 지정 마감: 첫 방문 당일 계약 시 피팅비 면제·업그레이드 혜택이 걸린 샵이 많으니 마감 시각을 미리 적어두세요.\n• 도안 기록 순서: ① 라인·소재·탑 먼저 고르기 → ② 비즈·레이스 위치 표시 → ③ 홀딩 번호·추가금·느낌 메모 한 줄.'
+    }
+  ];
+
+  var LINE_GUIDE_ITEMS = [
+    { img: 'assets/card_aline.png', name: 'A라인', desc: '허리에서 아래로 자연스럽게 퍼지는 기본 실루엣. 하체 체형 커버와 어떤 홀에도 무난한 밸런스.' },
+    { img: 'assets/card_bell.png', name: '벨라인', desc: '허리를 잘록하게 잡고 스커트가 풍성하게 퍼지는 라인. 큰 호텔 홀과 긴 버진로드에서 존재감이 커요.' },
+    { img: 'assets/card_mermaid.png', name: '머메이드', desc: '골반·무릎선까지 실루엣을 따라 흐르다 퍼지는 라인. 세미머메이드는 활동성이 좋아 본식에도 인기예요.' },
+    { img: 'assets/card_aline.png', name: '슬림 · 엠파이어', desc: '부드럽게 떨어지는 H라인/하이웨이스트. 가벼운 야외 예식·스몰웨딩·2부 드레스에 잘 어울려요.' }
+  ];
+
+  function openTipModal(idx) {
+    var item = TIP_ITEMS[idx];
+    if (!item) return;
+    showModal({
+      title: item.title,
+      body: item.body,
+      confirm: '닫기',
+      single: true
+    });
+  }
+
+  function openLineGuide() {
+    var body = LINE_GUIDE_ITEMS.map(function (it) {
+      return '• ' + it.name + ': ' + it.desc;
+    }).join('\n\n') + '\n\n[소재 한눈에 보기]\n• 미카도/실크: 힘 있고 깔끔한 고급 광택\n• 튤·오간자: 가볍고 몽환적인 볼륨\n• 레이스: 클래식하고 입체적인 무드';
+    showModal({
+      title: '드레스 라인 · 소재 도감',
+      body: body,
+      confirm: '기록하러 가기',
+      single: true
+    });
+  }
+
+  function appTabBar(activeKey) {
+    var tabs = [
+      { key: 'tour', href: '#/tour', label: '메인', icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
+      { key: 'explore', href: '#/explore', label: '샵 탐색', icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' },
+      { key: 'compare', href: '#/compare', label: '비교', icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>' },
+      { key: 'my', href: '#/my', label: '마이', icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>' }
+    ];
+    return '<nav class="app-tabbar" aria-label="하단 메뉴">' + tabs.map(function (t) {
+      return '<button type="button" class="app-tab' + (activeKey === t.key ? ' is-on' : '') + '" data-act="go" data-href="' + t.href + '">' +
+        t.icon + '<span>' + t.label + '</span></button>';
+    }).join('') + '</nav>';
+  }
+
   function viewTour() {
     var tour = activeTour();
     var shops = tour ? tour.shops : [];
     if (!shops.length && ui.shopEdit) ui.shopEdit = false;
+    var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
+    var greet = (sbProf && sbProf.nickname)
+      ? ('안녕하세요, ' + esc(sbProf.nickname) + '님.')
+      : '오늘의 드레스 투어';
+
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
       '<button type="button" class="tour-auth-btn" data-act="go" data-href="#/my">MY</button>' +
       '</header>';
+
+    var hero = '<section class="home-hero">' +
+      '<h1 class="home-greet">' + greet + '</h1>' +
+      '<p class="home-sub">입어 본 드레스와 샵 조건을 한곳에 남기세요.</p>' +
+      '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">드레스샵 추가</button></div>' +
+      '</section>';
+
+    var guideBanner = '<button type="button" class="home-guide-banner" data-act="open-line-guide">' +
+      '<div class="home-guide-copy">' +
+        '<span class="home-guide-kicker">라인 · 소재 도감</span>' +
+        '<strong class="home-guide-title">원하는 실루엣, 한눈에 비교해요</strong>' +
+      '</div>' +
+      '<img class="home-guide-img" src="assets/card_aline.png" alt="" decoding="async">' +
+      '</button>';
+
+    var tipsSection = '<section class="home-card">' +
+      '<div class="home-card-head">' +
+        '<h2 class="home-card-title">2026 피팅 가이드</h2>' +
+        '<button type="button" class="home-card-more" data-act="open-tip" data-tip="0">더보기 ›</button>' +
+      '</div>' +
+      '<div class="tip-row">' +
+        TIP_ITEMS.map(function (t, i) {
+          return '<button type="button" class="tip-card" data-act="open-tip" data-tip="' + i + '">' +
+            '<span class="tip-tag">' + esc(t.tag) + '</span>' +
+            '<strong class="tip-title">' + esc(t.title) + '</strong>' +
+            '<span class="tip-sub">' + esc(t.sub) + '</span>' +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      '</section>';
+
     var quickNames = ['엘리자베스 럭스', '메종레브', '소유브라이덜', '아틀리에쿠', '로즈로사'];
     var quickBtns = quickNames.map(function (qn) {
       return '<button type="button" class="quick-shop-chip" data-act="quick-shop" data-name="' + esc(qn) + '">+ ' + esc(qn) + '</button>';
     }).join('');
-    var list = shops.length
-      ? '<div class="tour-list-head">' +
-          '<span class="tour-count">드레스샵 <strong>' + shops.length + '</strong></span>' +
-          '<button type="button" class="tour-edit-btn' + (ui.shopEdit ? ' is-on' : '') + '" data-act="toggle-shop-edit">' + (ui.shopEdit ? '완료' : '편집') + '</button>' +
-        '</div>' +
-        '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>'
-      : '<div class="tour-empty-wrap">' +
-          '<div class="quick-shops">' +
-            '<p class="quick-shops-label">청담 드레스샵</p>' +
-            '<div class="quick-shops-row">' + quickBtns + '</div>' +
-          '</div>' +
-        '</div>';
 
-    return '<div class="screen tour-screen">' +
-      head + list +
-      '<div class="tour-actions">' +
-        '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">드레스샵 추가</button></div>' +
-        (shops.length
-          ? '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">드레스샵 비교<span class="chev">›</span></button></div>'
-          : '') +
+    var shopsSection = '<section class="home-card">' +
+      (shops.length
+        ? '<div class="tour-list-head">' +
+            '<span class="tour-count">내 드레스샵 <strong>' + shops.length + '</strong></span>' +
+            '<button type="button" class="tour-edit-btn' + (ui.shopEdit ? ' is-on' : '') + '" data-act="toggle-shop-edit">' + (ui.shopEdit ? '완료' : '편집') + '</button>' +
+          '</div>' +
+          '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>' +
+          '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">드레스샵 비교<span class="chev">›</span></button></div>'
+        : '<div class="tour-empty-wrap">' +
+            '<div class="quick-shops">' +
+              '<p class="quick-shops-label">청담 인기 드레스샵 바로 담기</p>' +
+              '<div class="quick-shops-row">' + quickBtns + '</div>' +
+            '</div>' +
+          '</div>') +
+      '</section>';
+
+    var searchPill = '<button type="button" class="home-search-pill" data-act="go" data-href="#/explore">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<span>청담 드레스샵 ' + SHOP_DB.length + '곳 검색하기</span>' +
+      '</button>';
+
+    return '<div class="screen tour-screen home-screen">' +
+      head + hero + guideBanner + tipsSection + shopsSection + searchPill + appTabBar('tour') +
+      '</div>';
+  }
+
+  function viewExplore() {
+    var tour = activeTour();
+    var addedMap = {};
+    if (tour && tour.shops) tour.shops.forEach(function (s) { addedMap[s.name] = true; });
+    var q = (ui.exploreQ || '').trim();
+    var items = SHOP_DB.filter(function (s) {
+      if (!q) return true;
+      return s.name.indexOf(q) >= 0 || (s.addr && s.addr.indexOf(q) >= 0);
+    });
+    return '<div class="screen explore-screen">' +
+      '<header class="tourbar">' +
+        '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드레스샵 ' + SHOP_DB.length + '곳</span>' +
+        '<button type="button" class="tour-auth-btn" data-act="go" data-href="#/my">MY</button>' +
+      '</header>' +
+      '<div class="explore-search-wrap">' +
+        '<input type="search" id="explore-search" class="explore-search" placeholder="드레스샵 이름이나 지역 검색" value="' + esc(ui.exploreQ || '') + '" autocomplete="off">' +
       '</div>' +
+      '<div class="explore-list">' +
+        (items.length
+          ? items.map(function (s) {
+              var has = !!addedMap[s.name];
+              return '<div class="explore-item">' +
+                '<div class="explore-item-info">' +
+                  '<div class="explore-item-name">' + esc(s.name) + '</div>' +
+                  '<div class="explore-item-meta">' + esc(s.addr || '청담') + '</div>' +
+                  '<div class="explore-item-links">' +
+                    (s.ig ? '<a class="shop-chip is-ig" href="' + esc(s.ig) + '" target="_blank" rel="noopener">인스타 ↗</a>' : '') +
+                    (s.tel ? '<a class="shop-chip" href="tel:' + esc(s.tel.replace(/[^0-9+]/g, '')) + '">' + esc(s.tel) + '</a>' : '') +
+                  '</div>' +
+                '</div>' +
+                '<button type="button" class="explore-add-btn' + (has ? ' is-added' : '') + '" data-act="explore-add" data-name="' + esc(s.name) + '"' + (has ? ' disabled' : '') + '>' + (has ? '담김' : '+ 담기') + '</button>' +
+              '</div>';
+            }).join('')
+          : '<p class="explore-empty">검색 결과가 없어요.</p>') +
+      '</div>' +
+      appTabBar('explore') +
       '</div>';
   }
 
@@ -828,6 +977,7 @@
         '<button type="button" class="my-row" data-act="go" data-href="#/cover"><span>서비스 소개 표지</span><span class="my-row-val">보기 ›</span></button>' +
         '<div class="my-row"><span>버전</span><span class="my-row-val">1.0</span></div>' +
       '</div>' +
+      appTabBar('my') +
     '</div>';
   }
 
@@ -2948,6 +3098,8 @@
       html = viewCover();
     } else if (r.name === 'tour') {
       html = viewTour();
+    } else if (r.name === 'explore') {
+      html = viewExplore();
     } else if (r.name === 'my') {
       html = viewMy();
     } else if (r.name === 'compare') {
@@ -3420,6 +3572,24 @@
       }
       case 'shop-sheet-open': openShopSheet(); break;
       case 'shop-sheet-close': closeShopSheet(); break;
+      case 'open-line-guide': openLineGuide(); break;
+      case 'open-tip': openTipModal(+el.getAttribute('data-tip')); break;
+      case 'explore-add': {
+        var exName = el.getAttribute('data-name');
+        if (exName) {
+          var meta = lookupShop(exName);
+          var t = ensureTour();
+          if (t && !t.shops.some(function (s) { return s.name === exName; })) {
+            var newS = makeShop(exName, meta || null);
+            t.shops.push(newS);
+            saveNow();
+            if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.isSignedIn()) window.DRETOUR_SYNC.logEvent('shop_add', exName);
+            toast(exName + '을 담았어요');
+            render();
+          }
+        }
+        break;
+      }
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
       case 'v50-tab':
         ui.drawMode = false;
@@ -3499,6 +3669,37 @@
     var t = e.target;
     if (!t || !t.getAttribute) return;
 
+    if (t.id === 'explore-search') {
+      ui.exploreQ = t.value;
+      var listEl = document.querySelector('.explore-list');
+      if (listEl) {
+        var tour = activeTour();
+        var addedMap = {};
+        if (tour && tour.shops) tour.shops.forEach(function (s) { addedMap[s.name] = true; });
+        var q = (ui.exploreQ || '').trim();
+        var items = SHOP_DB.filter(function (s) {
+          if (!q) return true;
+          return s.name.indexOf(q) >= 0 || (s.addr && s.addr.indexOf(q) >= 0);
+        });
+        listEl.innerHTML = items.length
+          ? items.map(function (s) {
+              var has = !!addedMap[s.name];
+              return '<div class="explore-item">' +
+                '<div class="explore-item-info">' +
+                  '<div class="explore-item-name">' + esc(s.name) + '</div>' +
+                  '<div class="explore-item-meta">' + esc(s.addr || '청담') + '</div>' +
+                  '<div class="explore-item-links">' +
+                    (s.ig ? '<a class="shop-chip is-ig" href="' + esc(s.ig) + '" target="_blank" rel="noopener">인스타 ↗</a>' : '') +
+                    (s.tel ? '<a class="shop-chip" href="tel:' + esc(s.tel.replace(/[^0-9+]/g, '')) + '">' + esc(s.tel) + '</a>' : '') +
+                  '</div>' +
+                '</div>' +
+                '<button type="button" class="explore-add-btn' + (has ? ' is-added' : '') + '" data-act="explore-add" data-name="' + esc(s.name) + '"' + (has ? ' disabled' : '') + '>' + (has ? '담김' : '+ 담기') + '</button>' +
+              '</div>';
+            }).join('')
+          : '<p class="explore-empty">검색 결과가 없어요.</p>';
+      }
+      return;
+    }
     if (t.id === 'memo') {
       if (!activeFit) return;
       activeFit.data.memo = t.value;

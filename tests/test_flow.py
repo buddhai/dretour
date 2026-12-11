@@ -137,8 +137,12 @@ def main():
               and page.inner_text(".tour-add") == "드레스샵 추가"
               and page.locator(".screen .add-shop").count() == 0
               and page.locator('.screen input[type="text"]').count() == 0)
-        check("첫 화면: 빈 화면의 샵 추가하기도 화면 바닥(푸터)에 붙음",
-              footer_gap(".tour-actions") <= 28, footer_gap(".tour-actions"))
+        check("첫 화면: 하단 탭바가 화면 바닥에 붙음",
+              page.locator(".app-tabbar").count() == 1
+              and page.locator(".home-guide-banner").count() == 1
+              and page.locator(".tip-card").count() == 4
+              and footer_gap(".app-tabbar") <= 2, footer_gap(".app-tabbar"))
+        page.screenshot(path=os.path.join(ROOT, "preview-tour.png"))
 
         # 1) 샵 추가하기 → 바텀시트 입력 → 추가
         page.click('.tour-add [data-act="shop-sheet-open"]')
@@ -189,16 +193,14 @@ def main():
         check("샵 추가: 비교 CTA는 드레스샵 비교 하나", page.locator(".tour-cta .btn").count() == 1
               and "드레스샵 비교" in page.inner_text(".tour-cta")
               and "투어 마치기" not in page.inner_text(".screen"))
-        check("샵 추가: 샵이 있을 때도 버튼 하나 — 목록 아래, 드레스샵 비교 위",
+        check("샵 추가: 샵이 있을 때도 드레스샵 추가 버튼과 비교 버튼이 보임",
               page.locator(".tour-add .btn").count() == 1
               and page.inner_text(".tour-add") == "드레스샵 추가"
-              and page.locator(".tour-add").bounding_box()["y"] > page.locator(".shop-list").bounding_box()["y"]
-              and page.locator(".tour-add").bounding_box()["y"] < page.locator(".tour-cta").bounding_box()["y"])
-        check("첫 화면: 샵이 있어도 하단 버튼이 화면 바닥(푸터)에 붙음",
-              page.locator(".tour-actions").count() == 1
-              and 0 <= footer_gap(".tour-actions") <= 28
-              and page.locator(".tour-actions .tour-add").count() == 1
-              and page.locator(".tour-actions .tour-cta").count() == 1, footer_gap(".tour-actions"))
+              and page.locator(".shop-list").count() == 1
+              and page.locator(".tour-cta").count() == 1)
+        check("첫 화면: 샵이 있어도 하단 탭바가 화면 바닥에 붙음",
+              page.locator(".app-tabbar").count() == 1
+              and 0 <= footer_gap(".app-tabbar") <= 2, footer_gap(".app-tabbar"))
         check("첫 화면: 샵이 있어도 기기 저장 안내 없음", page.locator(".tour-foot").count() == 0
               and "이 기기에만" not in page.inner_text(".screen"))
 
