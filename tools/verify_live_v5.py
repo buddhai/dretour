@@ -190,6 +190,8 @@ with sync_playwright() as p:
     page4.screenshot(path=os.path.join(OUT, "dretour-live-v5-shop.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5-shop.png"))
 
+    page.goto(BASE + "#/tour", wait_until="networkidle")
+    page.wait_for_selector(".tour-auth-btn")
     page.click('.tour-auth-btn')
     page.wait_for_selector(".my-screen")
     check("라이브 마이페이지: MY 버튼 진입 및 3칸 요약·카카오 로그인 표시",
