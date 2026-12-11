@@ -69,7 +69,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".tour-screen")
     page.wait_for_timeout(300)
     check("첫 화면: 카카오 시작 후 샵 목록", page.locator(".screen #shop-name-input").count() == 0
-          and page.locator('[data-act="shop-sheet-open"]').count() == 2
+          and page.locator('[data-act="shop-sheet-open"]').count() == 1
           and page.locator('[data-act="start"]').count() == 0
           and "피팅을 기록하세요" in page.inner_text(".tour-lead"))
     check("첫 화면: 인라인 입력창 없이 샵 추가하기 버튼 하나",
