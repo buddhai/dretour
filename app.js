@@ -848,7 +848,7 @@
       '</div>' +
       '</button>';
 
-    var tipArts = ['assets/dress_aline.webp', 'assets/veil_neutral.png', 'assets/lace_mermaid.png', 'assets/flower.png'];
+    var tipArts = ['assets/card_semimermaid.png', 'assets/veil_neutral.png', 'assets/card_slim.png', 'assets/card_empire.png'];
     var tipsSection = '<section class="home-sec">' +
       '<div class="home-sec-head">' +
         '<h2 class="home-card-title">2026 피팅 가이드</h2>' +

@@ -840,15 +840,16 @@ body.has-bottombar .save-error{bottom:calc(80px + var(--safe-b))}
 }
 .home-guide-meta{margin-top:2px;font-size:12px;font-weight:500;color:var(--ink-3)}
 .home-guide-collage{
-  position:relative;width:118px;height:86px;flex:none;
+  position:relative;width:124px;height:90px;flex:none;
+  background:#f1f5fb;border-radius:16px;overflow:hidden;
 }
 .home-guide-collage .hg-img{
-  position:absolute;bottom:0;width:54px;height:80px;object-fit:contain;
-  mix-blend-mode:multiply;
+  position:absolute;bottom:2px;width:52px;height:78px;object-fit:contain;
+  mix-blend-mode:multiply;filter:contrast(1.08);
 }
-.home-guide-collage .hg-left{left:0;height:72px;opacity:.78;transform:rotate(-6deg)}
-.home-guide-collage .hg-mid{left:32px;height:86px;z-index:2}
-.home-guide-collage .hg-right{right:0;height:72px;opacity:.78;transform:rotate(6deg)}
+.home-guide-collage .hg-left{left:4px;height:70px;opacity:.85;transform:rotate(-5deg)}
+.home-guide-collage .hg-mid{left:36px;height:84px;z-index:2}
+.home-guide-collage .hg-right{right:4px;height:70px;opacity:.85;transform:rotate(5deg)}
 .home-sheet{
   background:#fff;border-radius:28px 28px 0 0;
   padding:26px 20px calc(88px + var(--safe-b));flex:1;
