@@ -2245,47 +2245,56 @@
     ctx.lineWidth = Math.max(0.95, w * 0.0026);
 
     if (bolero === '긴팔 볼레로') {
-      var shY = Math.min(ly, ry) - bw * 0.28;
-      var wristY = ly + bw * 1.65;
+      var shY = Math.min(ly, ry) - bw * 0.24;
+      var wristY = ly + bw * 1.48;
       [-1, 1].forEach(function (dir) {
         var sx = dir < 0 ? lx : rx;
         var sy = dir < 0 ? ly : ry;
         ctx.beginPath();
-        ctx.moveTo(sx - dir * bw * 0.12, shY);
-        ctx.bezierCurveTo(sx + dir * bw * 0.28, shY + bw * 0.12, sx + dir * bw * 0.42, sy + bw * 0.8, sx + dir * bw * 0.46, wristY);
-        ctx.lineTo(sx + dir * bw * 0.28, wristY + bw * 0.04);
-        ctx.quadraticCurveTo(sx + dir * bw * 0.14, sy + bw * 0.75, sx, sy + bw * 0.18);
+        ctx.moveTo(sx - dir * bw * 0.08, shY);
+        ctx.bezierCurveTo(sx + dir * bw * 0.18, shY + bw * 0.08, sx + dir * bw * 0.24, sy + bw * 0.65, sx + dir * bw * 0.26, wristY);
+        ctx.lineTo(sx + dir * bw * 0.14, wristY + bw * 0.02);
+        ctx.quadraticCurveTo(sx + dir * bw * 0.08, sy + bw * 0.65, sx, sy + bw * 0.14);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       });
     } else if (bolero === '숄 볼레로') {
-      var shL = lx - bw * 0.32, shR = rx + bw * 0.32;
+      var shL = lx - bw * 0.24, shR = rx + bw * 0.24;
       ctx.beginPath();
-      ctx.moveTo(shL, ly - bw * 0.14);
-      ctx.quadraticCurveTo(cx, cy - bw * 0.26, shR, ry - bw * 0.14);
-      ctx.quadraticCurveTo(shR + bw * 0.06, ry + bw * 0.22, cx + bw * 0.26, cy + bw * 0.26);
-      ctx.quadraticCurveTo(cx, cy + bw * 0.12, cx - bw * 0.26, cy + bw * 0.26);
-      ctx.quadraticCurveTo(shL - bw * 0.06, ly + bw * 0.22, shL, ly - bw * 0.14);
+      ctx.moveTo(shL, ly - bw * 0.12);
+      ctx.quadraticCurveTo(cx, cy - bw * 0.22, shR, ry - bw * 0.12);
+      ctx.quadraticCurveTo(shR + bw * 0.04, ry + bw * 0.20, cx + bw * 0.24, cy + bw * 0.22);
+      ctx.quadraticCurveTo(cx, cy + bw * 0.10, cx - bw * 0.24, cy + bw * 0.22);
+      ctx.quadraticCurveTo(shL - bw * 0.04, ly + bw * 0.20, shL, ly - bw * 0.12);
       ctx.fill();
       ctx.stroke();
     } else if (bolero === '케이프') {
       var cShY = Math.min(ly, ry) - bw * 0.24;
-      var cBot = ly + bw * 2.0;
+      var cBot = ly + bw * 1.45;
+      ctx.fillStyle = 'rgba(255,255,255,0.44)';
+      /* 목 앞 연결 라인 */
       ctx.beginPath();
-      ctx.moveTo(lx - bw * 0.14, cShY);
-      ctx.bezierCurveTo(lx - bw * 0.62, ly + bw * 0.48, lx - bw * 0.68, cBot * 0.85, lx - bw * 0.34, cBot);
-      ctx.quadraticCurveTo(lx - bw * 0.24, cBot + bw * 0.04, lx - bw * 0.22, cBot - bw * 0.38);
-      ctx.moveTo(rx + bw * 0.14, cShY);
-      ctx.bezierCurveTo(rx + bw * 0.62, ry + bw * 0.48, rx + bw * 0.68, cBot * 0.85, rx + bw * 0.34, cBot);
-      ctx.quadraticCurveTo(rx + bw * 0.24, cBot + bw * 0.04, rx + bw * 0.22, cBot - bw * 0.38);
+      ctx.moveTo(lx + bw * 0.08, cShY + bw * 0.04);
+      ctx.quadraticCurveTo(cx, cShY + bw * 0.14, rx - bw * 0.08, cShY + bw * 0.04);
       ctx.stroke();
+      [-1, 1].forEach(function (dir) {
+        var sx = dir < 0 ? lx : rx;
+        ctx.beginPath();
+        ctx.moveTo(sx - dir * bw * 0.06, cShY);
+        ctx.quadraticCurveTo(sx + dir * bw * 0.18, cShY + bw * 0.10, sx + dir * bw * 0.30, cBot);
+        ctx.quadraticCurveTo(sx + dir * bw * 0.18, cBot + bw * 0.08, sx + dir * bw * 0.06, cBot - bw * 0.04);
+        ctx.quadraticCurveTo(sx + dir * bw * 0.04, cShY + bw * 0.55, sx - dir * bw * 0.06, cShY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
     } else if (bolero === '분리형 슬리브') {
       [-1, 1].forEach(function (dir) {
         var sx = dir < 0 ? lx : rx;
         var sy = dir < 0 ? ly : ry;
         ctx.beginPath();
-        ctx.ellipse(sx + dir * bw * 0.22, sy + bw * 0.42, bw * 0.15, bw * 0.34, dir * 0.18, 0, Math.PI * 2);
+        ctx.ellipse(sx + dir * bw * 0.14, sy + bw * 0.34, bw * 0.11, bw * 0.28, dir * 0.12, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       });
