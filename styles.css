@@ -723,15 +723,14 @@ body.has-bottombar .save-error{bottom:calc(80px + var(--safe-b))}
 .home-hero .btn-primary:active,.tour-add .btn-primary:active{background:var(--brand-hover)}
 .home-guide-banner{
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  background:linear-gradient(135deg,#172d4f 0%,#264a80 100%);
+  background:var(--brand-soft);
   border:0;border-radius:18px;padding:15px 16px;margin-bottom:12px;
-  cursor:pointer;text-align:left;color:#fff;
-  box-shadow:0 8px 20px rgba(27,54,93,.16);
+  cursor:pointer;text-align:left;color:var(--ink);
 }
-.home-guide-banner:active{opacity:.92}
+.home-guide-banner:active{opacity:.88}
 .home-guide-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
-.home-guide-kicker{font-size:11px;font-weight:600;color:rgba(255,255,255,.72);letter-spacing:-.01em}
-.home-guide-title{font-size:15px;font-weight:700;color:#fff;letter-spacing:-.02em}
+.home-guide-kicker{font-size:11px;font-weight:600;color:var(--brand);letter-spacing:-.01em}
+.home-guide-title{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
 .home-guide-img{
   width:46px;height:56px;object-fit:contain;flex:none;
   background:#fff;border-radius:12px;padding:3px;
