@@ -118,7 +118,7 @@ def main():
 
         first = page.inner_text(".screen")
         check("샵 목록: 카카오 시작 후 바로 샵 목록(투어 시작 버튼 없음)", page.locator(".screen #shop-name-input").count() == 0
-              and page.locator('[data-act="shop-sheet-open"]').count() == 2
+              and page.locator('[data-act="shop-sheet-open"]').count() == 1
               and page.locator('[data-act="start"]').count() == 0
               and page.locator('[data-act="resume"]').count() == 0)
         check("첫 화면: 헤더는 워드마크만", page.locator(".tourbar .wordmark").count() == 1
@@ -127,7 +127,7 @@ def main():
         check("첫 화면: 날짜·오늘/지난 투어 구분 없음", not any(x in first for x in ("오늘 투어", "지난 투어", "요일", "월 ", "투어 마치기")), first)
         check("첫 화면: 한 줄 헤더 카피", page.locator(".tour-lead").count() == 1
               and "피팅을 기록하세요" in page.inner_text(".tour-lead"))
-        check("첫 화면: 빈 샵 목록(표지 드레스 박스 없이 추가 카드 + 빠른 샵 칩)", page.locator(".tour-empty-card").count() == 1
+        check("첫 화면: 빈 샵 목록(표지 드레스 박스 없이 빠른 샵 칩)", page.locator(".tour-empty-card").count() == 0
               and page.locator(".quick-shop-chip").count() == 5
               and page.locator(".tour-foot").count() == 0
               and "이 기기에만" not in first
@@ -162,7 +162,7 @@ def main():
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
         check("샵 추가: ESC로 시트 닫힘", page.locator(".sheet").count() == 0
-              and page.locator('[data-act="shop-sheet-open"]').count() == 2)
+              and page.locator('[data-act="shop-sheet-open"]').count() == 1)
 
         page.click('.tour-add [data-act="shop-sheet-open"]')
         page.wait_for_selector(".sheet #shop-name-input")

@@ -631,10 +631,15 @@
     var tour = activeTour();
     var shops = tour ? tour.shops : [];
     var auth = getAuth();
+    var sbUser = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getUser() : null;
+    var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
+    var authLabel = sbUser
+      ? (sbProf && sbProf.nickname ? sbProf.nickname : '내 계정')
+      : (auth === 'kakao' ? '내 계정' : '로그인');
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-      '<button type="button" class="tour-auth-btn' + (auth === 'kakao' ? ' is-kakao' : '') + '" data-act="go" data-href="#/cover">' +
-        (auth === 'kakao' ? '카카오' : '로그인') +
+      '<button type="button" class="tour-auth-btn' + (auth === 'kakao' || sbUser ? ' is-kakao' : '') + '" data-act="go" data-href="#/cover">' +
+        esc(authLabel) +
       '</button>' +
       '</header>';
     var lead = '<h1 class="tour-lead">방문할 샵을 담고,<br>피팅을 기록하세요.</h1>';
@@ -646,11 +651,6 @@
       ? '<p class="tour-count">방문 샵 ' + shops.length + '곳</p>' +
         '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>'
       : '<div class="tour-empty-wrap">' +
-          '<button type="button" class="tour-empty-card" data-act="shop-sheet-open">' +
-            '<span class="tour-empty-plus">+</span>' +
-            '<strong>첫 번째 드레스 샵 추가</strong>' +
-            '<span>샵 이름만 넣으면 바로 피팅 기록을 시작해요</span>' +
-          '</button>' +
           '<div class="quick-shops">' +
             '<p class="quick-shops-label">자주 가는 청담 샵 바로 담기</p>' +
             '<div class="quick-shops-row">' + quickBtns + '</div>' +
@@ -2913,18 +2913,18 @@
       }
       setAuth('kakao');
       window.DRETOUR_SYNC.pullAll().then(function (remoteTours) {
-        if (remoteTours && remoteTours.length > 0) {
+        var cur = activeTour();
+        var localShopsCount = cur && cur.shops ? cur.shops.length : 0;
+        var remoteShopsCount = (remoteTours && remoteTours[0] && remoteTours[0].shops) ? remoteTours[0].shops.length : 0;
+        if (remoteTours && remoteTours.length > 0 && (remoteShopsCount > 0 || localShopsCount === 0)) {
           db.tours = remoteTours.map(function (t) {
             t.shops = (t.shops || []).map(normalizeShop);
             return t;
           });
           db.activeTourId = db.tours[0].id;
           saveNow(true);
-        } else if (remoteTours && remoteTours.length === 0) {
-          var cur = activeTour();
-          if (cur && cur.shops && cur.shops.length) {
-            window.DRETOUR_SYNC.pushTour(cur);
-          }
+        } else if (cur && localShopsCount > 0) {
+          window.DRETOUR_SYNC.pushTour(cur);
         }
         if (currentRoute().name === 'cover' || !location.hash || location.hash === '#/') {
           go('#/tour');

@@ -13,6 +13,8 @@
   var session = null;
   var profile = null;
   var syncTimer = null;
+  var activePush = null;
+  var lastEmittedKey = '';
   var listeners = [];
 
   function initClient() {
@@ -93,7 +95,7 @@
     if (!sb || !user || !tour) return Promise.resolve(false);
     var uid = user.id;
 
-    return sb.from('tours').upsert({
+    var run = sb.from('tours').upsert({
       id: tour.id,
       user_id: uid,
       pick_shop_id: tour.pick || null,
@@ -113,9 +115,10 @@
           ig_url: s.ig || '',
           sort_order: s.order || (idx + 1),
           meta: {
+            quote: s.quote || null,
             benefit: s.benefit || null,
             close: s.close || null,
-            note: s.note || ''
+            note: s.memo || s.note || ''
           },
           updated_at: new Date().toISOString()
         };
@@ -179,8 +182,11 @@
             }
           });
         });
-      }).then(function () { return true; });
+          return true;
+      }).catch(function () { return false; });
     }).catch(function () { return false; });
+    activePush = run.then(function (v) { activePush = null; return v; }, function () { activePush = null; return false; });
+    return activePush;
   }
 
   function pullAll() {
@@ -189,11 +195,14 @@
     if (!sb || !user) return Promise.resolve(null);
     var uid = user.id;
 
-    return Promise.all([
-      sb.from('tours').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
-      sb.from('tour_shops').select('*').eq('user_id', uid).order('sort_order', { ascending: true }),
-      sb.from('fits').select('*').eq('user_id', uid).order('sort_order', { ascending: true })
-    ]).then(function (results) {
+    var waitPush = activePush ? activePush.catch(function () {}) : Promise.resolve();
+    return waitPush.then(function () {
+      return Promise.all([
+        sb.from('tours').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+        sb.from('tour_shops').select('*').eq('user_id', uid).order('sort_order', { ascending: true }),
+        sb.from('fits').select('*').eq('user_id', uid).order('sort_order', { ascending: true })
+      ]);
+    }).then(function (results) {
       var rTours = results[0], rShops = results[1], rFits = results[2];
       if (rTours.error || rShops.error || rFits.error) return null;
       var toursData = rTours.data || [];
@@ -234,9 +243,10 @@
           addr: s.address || '',
           tel: s.phone || '',
           ig: s.ig_url || '',
+          quote: meta.quote || null,
           benefit: meta.benefit || null,
           close: meta.close || null,
-          note: meta.note || '',
+          memo: meta.note || '',
           dresses: fitsByShop[s.id] || []
         });
       });
@@ -282,23 +292,21 @@
     var sb = initClient();
     if (!sb) return;
 
-    sb.auth.getSession().then(function (res) {
-      session = res && res.data ? res.data.session : null;
-      if (session && session.user) {
-        fetchProfile(session.user.id).then(function () { emitChange(); });
-      } else {
-        emitChange();
-      }
-    }).catch(function () {});
-
-    sb.auth.onAuthStateChange(function (_event, nextSession) {
+    function handleSession(nextSession) {
       session = nextSession;
+      var uid = session && session.user ? session.user.id : '';
+      if (uid === lastEmittedKey && uid !== '') return;
+      lastEmittedKey = uid;
       if (session && session.user) {
         fetchProfile(session.user.id).then(function () { emitChange(); });
       } else {
         profile = null;
         emitChange();
       }
+    }
+
+    sb.auth.onAuthStateChange(function (_event, nextSession) {
+      handleSession(nextSession);
     });
   }
 
