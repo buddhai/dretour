@@ -826,7 +826,6 @@
 
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-      '<button type="button" class="tour-auth-btn" data-act="go" data-href="#/my">MY</button>' +
       '</header>';
 
     var hero = '<section class="home-hero">' +
@@ -873,6 +872,12 @@
       return '<button type="button" class="quick-shop-chip" data-act="quick-shop" data-name="' + esc(qn) + '">+ ' + esc(qn) + '</button>';
     }).join('');
 
+    var searchInline = '<button type="button" class="home-search-inline" data-act="go" data-href="#/explore">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<span>청담 드레스샵 ' + SHOP_DB.length + '곳 검색하기</span>' +
+      '<span class="home-search-chev">›</span>' +
+      '</button>';
+
     var shopsSection = '<section class="home-sec">' +
       (shops.length
         ? '<div class="tour-list-head">' +
@@ -882,17 +887,14 @@
           '<div class="shop-list">' + shops.map(shopCard).join('') + '</div>' +
           '<div class="tour-cta"><button class="btn" data-act="go" data-href="#/compare">드레스샵 비교<span class="chev">›</span></button></div>'
         : '<div class="tour-empty-wrap">' +
+            searchInline +
             '<div class="quick-shops">' +
               '<p class="quick-shops-label">청담 인기 드레스샵 바로 담기</p>' +
               '<div class="quick-shops-row">' + quickBtns + '</div>' +
             '</div>' +
           '</div>') +
+      (shops.length ? '<div style="margin-top:12px">' + searchInline + '</div>' : '') +
       '</section>';
-
-    var searchPill = '<button type="button" class="home-search-pill" data-act="go" data-href="#/explore">' +
-      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-      '<span>청담 드레스샵 ' + SHOP_DB.length + '곳 검색하기</span>' +
-      '</button>';
 
     var chkMap = loadChecklist();
     var chkDone = CHECKLIST_ITEMS.filter(function (c) { return !!chkMap[c.id]; }).length;
@@ -905,7 +907,7 @@
         CHECKLIST_ITEMS.map(function (c) {
           var done = !!chkMap[c.id];
           return '<button type="button" class="chk-row' + (done ? ' is-done' : '') + '" data-act="toggle-chk" data-id="' + c.id + '">' +
-            '<span class="chk-box">' + (done ? '✓' : '') + '</span>' +
+            '<span class="chk-box">' + (done ? '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.2 6.5 11.2 12.5 5.2"/></svg>' : '') + '</span>' +
             '<span class="chk-text">' +
               '<span class="chk-title">' + esc(c.title) + '</span>' +
               '<span class="chk-sub">' + esc(c.sub) + '</span>' +
@@ -918,7 +920,7 @@
     return '<div class="screen tour-screen home-screen">' +
       '<div class="home-top">' + head + hero + guideBanner + '</div>' +
       '<div class="home-sheet">' + tipsSection + shopsSection + checklistSection + '</div>' +
-      searchPill + appTabBar('tour') +
+      appTabBar('tour') +
       '</div>';
   }
 
@@ -934,9 +936,9 @@
     return '<div class="screen explore-screen">' +
       '<header class="tourbar">' +
         '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드레스샵 ' + SHOP_DB.length + '곳</span>' +
-        '<button type="button" class="tour-auth-btn" data-act="go" data-href="#/my">MY</button>' +
       '</header>' +
       '<div class="explore-search-wrap">' +
+        '<svg class="explore-search-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
         '<input type="search" id="explore-search" class="explore-search" placeholder="드레스샵 이름이나 지역 검색" value="' + esc(ui.exploreQ || '') + '" autocomplete="off">' +
       '</div>' +
       '<div class="explore-list">' +
@@ -1000,7 +1002,7 @@
         '</div>'
       : '<div class="my-card">' +
           '<div class="my-profile">' +
-            '<div class="my-avatar is-guest">?</div>' +
+            '<div class="my-avatar is-guest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></div>' +
             '<div class="my-prof-info">' +
               '<div class="my-prof-name">로그인이 필요해요</div>' +
               '<div class="my-prof-sub">로그인하면 투어 기록이 계정에 저장돼요</div>' +
@@ -1013,7 +1015,7 @@
 
     return '<div class="screen my-screen">' +
       '<header class="my-head">' +
-        '<button type="button" class="iconbtn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
+        '<button type="button" class="icon-btn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
         '<h1 class="my-head-title">마이페이지</h1>' +
       '</header>' +
       profileCard +
@@ -1056,7 +1058,7 @@
         '</button>';
     }).join('');
 
-    return '<div class="screen">' +
+    return '<div class="screen shop-screen">' +
       topbar(shop.name, '#/tour') +
       shopInfoBlock(shop) +
       '<button class="card cond-card" data-act="go" data-href="#/shop/' + shop.id + '/conditions">' +
@@ -1370,7 +1372,7 @@
         '</article>';
     }
 
-    return '<div class="screen compare">' +
+    return '<div class="screen compare compare-screen">' +
       topbar('드레스샵 비교', '#/tour', 'help') +
       banner +
       pickChips +

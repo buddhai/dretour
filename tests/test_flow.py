@@ -773,9 +773,9 @@ def main():
         page.click(".btn-cover-enter")
         page.wait_for_selector(".tour-screen")
 
-        page.click('.tour-auth-btn')
+        page.click('button.app-tab[data-href="#/my"]')
         page.wait_for_selector(".my-screen")
-        check("마이페이지: 우상단 MY 버튼으로 진입 및 메뉴 표시",
+        check("마이페이지: 하단 마이 탭으로 진입 및 메뉴 표시",
               page.locator(".my-screen .my-stat").count() == 3 and page.locator('[data-act="auth-kakao"]').count() == 1)
         page.screenshot(path=os.path.join(ROOT, "preview-my.png"))
         page.click('.my-head [data-act="back"]')
