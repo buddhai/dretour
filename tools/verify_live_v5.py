@@ -68,12 +68,12 @@ with sync_playwright() as p:
     page.click('[data-act="auth-guest"]')
     page.wait_for_selector(".tour-screen")
     page.wait_for_timeout(300)
-    check("첫 화면: 카카오 시작 후 샵 목록", page.locator(".screen #shop-name-input").count() == 0
+    check("첫 화면: 카카오 시작 후 드레스샵 목록", page.locator(".screen #shop-name-input").count() == 0
           and page.locator('[data-act="shop-sheet-open"]').count() == 1
           and page.locator('[data-act="start"]').count() == 0
-          and "피팅을 기록하세요" in page.inner_text(".tour-lead"))
-    check("첫 화면: 인라인 입력창 없이 샵 추가하기 버튼 하나",
-          page.inner_text(".tour-add") == "샵 추가하기"
+          and page.locator(".tour-lead").count() == 0)
+    check("첫 화면: 인라인 입력창 없이 드레스샵 추가 버튼 하나",
+          page.inner_text(".tour-add") == "드레스샵 추가"
           and page.locator(".screen input[type=\"text\"]").count() == 0)
     check("첫 화면: 날짜·투어 마치기 없음",
           not any(t in page.inner_text(".screen") for t in ("오늘 투어", "지난 투어", "요일", "투어 마치기")))
