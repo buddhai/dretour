@@ -826,6 +826,7 @@
 
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
+      '<span class="tourbar-badge">' + (shops.length ? shops.length + '곳 기록 중' : '투어 준비') + '</span>' +
       '</header>';
 
     var hero = '<section class="home-hero">' +
@@ -837,12 +838,17 @@
     var guideBanner = '<button type="button" class="home-guide-banner" data-act="open-line-guide">' +
       '<div class="home-guide-copy">' +
         '<span class="home-guide-kicker">라인 · 소재 도감</span>' +
-        '<strong class="home-guide-title"><span class="home-guide-mark">원하는 실루엣,</span> 한눈에 비교해요</strong>' +
+        '<strong class="home-guide-title"><span class="home-guide-mark">원하는 실루엣,</span><br>한눈에 비교해요</strong>' +
+        '<span class="home-guide-meta">실루엣 6종 · 소재 5종 보기 ›</span>' +
       '</div>' +
-      '<img class="home-guide-img" src="assets/card_aline.png" alt="" decoding="async">' +
+      '<div class="home-guide-collage" aria-hidden="true">' +
+        '<img class="hg-img hg-left" src="assets/card_mermaid.png" alt="" decoding="async">' +
+        '<img class="hg-img hg-mid" src="assets/card_aline.png" alt="" decoding="async">' +
+        '<img class="hg-img hg-right" src="assets/card_bell.png" alt="" decoding="async">' +
+      '</div>' +
       '</button>';
 
-    var tipArts = ['assets/card_aline.png', 'assets/card_bell.png', 'assets/card_mermaid.png', 'assets/card_slim.png'];
+    var tipArts = ['assets/dress_aline.webp', 'assets/veil_neutral.png', 'assets/lace_mermaid.png', 'assets/flower.png'];
     var tipsSection = '<section class="home-sec">' +
       '<div class="home-sec-head">' +
         '<h2 class="home-card-title">2026 피팅 가이드</h2>' +
@@ -850,11 +856,12 @@
       '</div>' +
       '<div class="tip-slider" id="tip-slider">' +
         TIP_ITEMS.map(function (t, i) {
-          return '<button type="button" class="tip-slide' + (i % 2 === 1 ? ' is-alt' : '') + '" data-act="open-tip" data-tip="' + i + '">' +
+          return '<button type="button" class="tip-slide tip-tone-' + (i % 4) + '" data-act="open-tip" data-tip="' + i + '">' +
             '<div class="tip-slide-copy">' +
               '<span class="tip-tag">' + esc(t.tag) + '</span>' +
               '<strong class="tip-title">' + esc(t.title) + '</strong>' +
               '<span class="tip-sub">' + esc(t.sub) + '</span>' +
+              '<span class="tip-more">가이드 읽기 ›</span>' +
             '</div>' +
             '<div class="tip-slide-art"><img src="' + tipArts[i % tipArts.length] + '" alt=""></div>' +
           '</button>';
@@ -1026,8 +1033,15 @@
       '</div>' +
       '<div class="my-menu">' +
         (sbUser ? '<button type="button" class="my-row" data-act="sync-now"><span>데이터 동기화</span><span class="my-row-val">지금 동기화 ›</span></button>' : '') +
+        '<button type="button" class="my-row" data-act="go" data-href="#/explore"><span>청담 드레스샵 ' + SHOP_DB.length + '곳 둘러보기</span><span class="my-row-val">탐색 ›</span></button>' +
+        '<button type="button" class="my-row" data-act="go" data-href="#/compare"><span>내 드레스샵 비교하기</span><span class="my-row-val">비교 ›</span></button>' +
         '<button type="button" class="my-row" data-act="go" data-href="#/cover"><span>서비스 소개 표지</span><span class="my-row-val">보기 ›</span></button>' +
         '<div class="my-row"><span>버전</span><span class="my-row-val">1.0</span></div>' +
+      '</div>' +
+      '<div class="my-tip-card">' +
+        '<div class="my-tip-kicker">투어 팁</div>' +
+        '<div class="my-tip-title">샵마다 드레스 1픽을 골라 비교 화면에 올려보세요</div>' +
+        '<div class="my-tip-sub">혜택 마감 카운트다운과 요약 카드 이미지를 한 번에 저장할 수 있어요.</div>' +
       '</div>' +
       appTabBar('my') +
     '</div>';
@@ -1040,21 +1054,31 @@
     var dl = deadlineInfo(shop, f.tour.status !== 'done');
     var dresses = sortedDresses(shop);
     var favs = dresses.filter(function (d) { return d.fav; }).length;
+    var v50 = window.DRETOUR_V050 || null;
 
     var rows = dresses.map(function (d) {
       var tags = dressTags(d);
-      var sub = tags.length ? tags.join(' · ') : (d.memo ? '메모만 남김' : '메모만 남김');
-      return '<button class="dress-row" data-act="go" data-href="#/fit/' + shop.id + '/' + d.id + '">' +
-        (d.line ? '<canvas class="thumb thumb-sm" data-thumb-shop="' + shop.id + '" data-thumb-dress="' + d.id + '"></canvas>' : '<div class="thumb thumb-sm thumb--empty"><span>메모</span></div>') +
-        '<div class="dress-body">' +
-          '<div class="dress-title">' + dressName(d.number) +
-            (d.fav ? '<span class="heart">' + SVG.heartFill + '</span>' : '') +
-            (d.hold ? '<span class="mini-hold">보관 중</span>' : '') +
-          '</div>' +
-          '<div class="dress-sub">' + esc(sub) + '</div>' +
-          (d.memo ? '<div class="dress-memo">' + esc(d.memo) + '</div>' : '') +
+      var sub = tags.length ? tags.join(' · ') : '메모만 남김';
+      var artHtml = d.line
+        ? (v50
+            ? v50.renderDressSVG(toV050Dress(d), { surfaceStyle: 'master', side: 'front', framing: 'figure' })
+            : '<img class="dress-card-img" src="assets/card_' + esc(d.line) + '.png" alt="">')
+        : '<div class="dress-card-empty">메모만 남김</div>';
+      return '<button class="dress-card" data-act="go" data-href="#/fit/' + shop.id + '/' + d.id + '">' +
+        '<div class="dress-card-art">' +
+          artHtml +
+          (d.fav || d.hold
+            ? '<div class="dress-card-badges">' +
+                (d.hold ? '<span class="mini-hold">보관 중</span>' : '') +
+                (d.fav ? '<span class="dress-card-heart">' + SVG.heartFill + '</span>' : '') +
+              '</div>'
+            : '') +
         '</div>' +
-        '<span class="chev">›</span>' +
+        '<div class="dress-card-body">' +
+          '<div class="dress-card-title">' + dressName(d.number) + '</div>' +
+          '<div class="dress-card-sub">' + esc(sub) + '</div>' +
+          (d.memo ? '<div class="dress-card-memo">' + esc(d.memo) + '</div>' : '') +
+        '</div>' +
         '</button>';
     }).join('');
 
@@ -1063,11 +1087,11 @@
       shopInfoBlock(shop) +
       '<button class="card cond-card" data-act="go" data-href="#/shop/' + shop.id + '/conditions">' +
         '<div class="row-between"><span class="card-title">드레스샵 조건</span><span class="chev">›</span></div>' +
-        '<div class="cond-row"><span class="cond-k">기본 견적</span><span class="cond-v">' + won(shop.quote.base) + (shop.quote.extra != null ? ' · 추가금 ' + won(shop.quote.extra) : '') + '</span></div>' +
+        '<div class="cond-row"><span class="cond-k">기본 견적</span><span class="cond-v is-price">' + won(shop.quote.base) + (shop.quote.extra != null ? ' · 추가금 ' + won(shop.quote.extra) : '') + '</span></div>' +
         '<div class="cond-row"><span class="cond-k">혜택 마감</span><span class="cond-v' + (dl.kind === 'passed' ? ' is-warn' : '') + '">' + esc(dl.label) + '</span></div>' +
         '<div class="cond-row"><span class="cond-k">영업 종료</span><span class="cond-v">' + esc(closeText(shop)) + '</span></div>' +
       '</button>' +
-      (dresses.length ? '<div class="dress-list">' + rows + '</div>' : '<div class="empty-card" style="margin-bottom:16px">아직 기록한 드레스가 없어요.</div>') +
+      (dresses.length ? '<div class="dress-grid">' + rows + '</div>' : '<div class="empty-card" style="margin-bottom:16px">아직 기록한 드레스가 없어요.</div>') +
       '<div class="stack">' +
         '<button class="btn btn-primary" data-act="new-dress" data-shop="' + shop.id + '">새 드레스</button>' +
         '<button class="btn btn-quiet" data-act="go" data-href="#/compare">다른 드레스샵과 비교</button>' +

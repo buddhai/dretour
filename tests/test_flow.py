@@ -404,12 +404,12 @@ def main():
         page.fill("#memo", memo2)
         page.wait_for_timeout(200)
         page.click('.fit-top [data-act="go"]')
-        page.wait_for_selector(".dress-list")
+        page.wait_for_selector(".dress-grid")
         page.wait_for_timeout(300)
-        check("메모만: 빈 벌이 아닌 기록으로 저장", page.locator(".dress-row").count() == 2, page.locator(".dress-row").count())
-        check("샵: 1·2번 순서 표시", "1번 드레스" in page.inner_text(".dress-list") and "2번 드레스" in page.inner_text(".dress-list"))
+        check("메모만: 빈 벌이 아닌 기록으로 저장", page.locator(".dress-card").count() == 2, page.locator(".dress-card").count())
+        check("샵: 1·2번 순서 표시", "1번 드레스" in page.inner_text(".dress-grid") and "2번 드레스" in page.inner_text(".dress-grid"))
         check("샵: 옛 표기('드레스 01') 없음", "드레스 0" not in page.inner_text(".screen"))
-        check("샵: 보관 중·찜 표시", "보관 중" in page.inner_text(".dress-list"))
+        check("샵: 보관 중·찜 표시", "보관 중" in page.inner_text(".dress-grid"))
 
         # 6) 두 번째 샵
         page.click(".topbar [data-act='go']")
@@ -434,9 +434,9 @@ def main():
         page.click(".sheet-x")
         page.wait_for_timeout(250)
         page.click('.fit-top [data-act="go"]')
-        page.wait_for_selector(".dress-list")
+        page.wait_for_selector(".dress-grid")
         page.wait_for_timeout(300)
-        check("아틀리에 루나: 벨라인 드레스 저장", page.locator(".dress-row").count() == 1)
+        check("아틀리에 루나: 벨라인 드레스 저장", page.locator(".dress-card").count() == 1)
 
         # 7) 샵 조건 — 혜택 마감 / 영업 종료 분리
         page.click('[data-act="go"][data-href$="/conditions"]')

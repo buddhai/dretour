@@ -6,7 +6,7 @@ import {
   sketchViewport,
   SKIRT_PATHS,
   TOP_PATHS
-} from './dress-2d-refined.mjs?v=15';
+} from './dress-2d-refined.mjs?v=16';
 
 window.DRETOUR_V050 = {
   renderDressSVG: renderDressSVG,
