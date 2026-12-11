@@ -183,11 +183,14 @@ a{color:inherit}
   -webkit-tap-highlight-color:transparent;
 }
 .btn:active{background:#eceef1}
-.btn-primary{background:var(--ink);color:#fff}
-.btn-primary:active{background:#2b2d33}
+.btn-primary{
+  background:var(--brand);color:#fff;border-radius:999px;
+  box-shadow:0 6px 16px rgba(27,54,93,.2),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.btn-primary:active{background:var(--brand-hover)}
 .btn-outline{background:var(--surface);color:var(--ink)}
 .btn-outline:active{background:#eceef1}
-.btn-dark{background:var(--ink);color:#fff}
+.btn-dark{background:var(--brand);color:#fff;border-radius:999px}
 .btn-quiet{background:transparent;color:var(--ink-3);height:40px;font-size:12px;font-weight:500}
 .btn-quiet:active{color:var(--ink)}
 .btn[disabled]{opacity:.4;pointer-events:none}
@@ -202,7 +205,7 @@ a{color:inherit}
   -webkit-tap-highlight-color:transparent;
 }
 .chip:active{background:#eceef1}
-.chip.is-on{background:var(--ink);color:#fff;font-weight:600}
+.chip.is-on{background:var(--brand);color:#fff;font-weight:600}
 .chip-sm{height:30px;padding:0 12px;font-size:12px;border-radius:10px;font-weight:500}
 .chip-sm.is-on{font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -676,16 +679,16 @@ body.has-bottombar .save-error{bottom:calc(80px + var(--safe-b))}
 }
 
 /* 마이페이지 */
-.my-screen{padding:10px 16px calc(32px + var(--safe-b))}
+.my-screen{padding:10px 16px calc(32px + var(--safe-b));background:#f3f5f8}
 .my-head{display:flex;align-items:center;gap:8px;height:44px;margin:0 0 14px}
 .my-head-title{font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
-.my-card{background:var(--surface);border-radius:18px;padding:18px 16px;margin-bottom:12px}
+.my-card{background:#fff;border-radius:20px;padding:18px 16px;margin-bottom:12px}
 .my-profile{display:flex;align-items:center;gap:12px}
 .my-avatar{
-  width:44px;height:44px;border-radius:999px;background:var(--ink);color:#fff;
+  width:44px;height:44px;border-radius:999px;background:var(--brand);color:#fff;
   display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex:none;
 }
-.my-avatar.is-guest{background:var(--line);color:var(--ink-2)}
+.my-avatar.is-guest{background:#e4e8ef;color:var(--ink-2)}
 .my-prof-info{flex:1;min-width:0}
 .my-prof-name{font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
 .my-prof-sub{font-size:12px;color:var(--ink-3);margin-top:2px}
@@ -695,10 +698,10 @@ body.has-bottombar .save-error{bottom:calc(80px + var(--safe-b))}
 }
 .my-login-btn{margin-top:14px;width:100%}
 .my-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.my-stat{background:var(--surface);border-radius:14px;padding:14px 12px;text-align:center}
-.my-stat-val{font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.my-stat{background:#fff;border-radius:18px;padding:15px 12px;text-align:center}
+.my-stat-val{font-size:17px;font-weight:800;color:var(--brand);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .my-stat-lbl{font-size:11px;color:var(--ink-3);margin-top:3px}
-.my-menu{background:var(--surface);border-radius:18px;overflow:hidden}
+.my-menu{background:#fff;border-radius:20px;overflow:hidden}
 .my-row{
   width:100%;display:flex;align-items:center;justify-content:space-between;
   padding:15px 16px;border:0;background:transparent;text-align:left;cursor:pointer;
@@ -709,9 +712,20 @@ body.has-bottombar .save-error{bottom:calc(80px + var(--safe-b))}
 .my-row-val{font-size:12px;font-weight:500;color:var(--ink-3)}
 
 /* 센디 구조 무채색 홈 + 하단 4탭 + 샵 탐색 */
-.home-screen,.explore-screen,.my-screen{
-  background:var(--surface-2);
+.home-screen,.explore-screen,.my-screen,.shop-screen,.compare-screen{
+  background:#f3f5f8;
   padding:10px 16px calc(136px + var(--safe-b));
+}
+.shop-screen,.compare-screen{padding-bottom:calc(110px + var(--safe-b))}
+.shop-screen .card,.shop-screen .cond-card,.shop-screen .dress-card,.compare-screen .cmp-col,.compare-screen .card{
+  background:#fff;border-radius:20px;
+}
+.compare-screen .cmp-col.is-pick{box-shadow:0 0 0 2px var(--brand)}
+.compare-screen .cmp-pick-btn.is-on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.explore-search{
+  width:100%;height:48px;border-radius:999px;border:0;background:#fff;
+  padding:0 18px;font-size:14px;color:var(--ink);outline:none;
+  box-shadow:0 2px 10px rgba(17,18,22,.04);
 }
 .home-screen{padding-left:0;padding-right:0;padding-top:0;padding-bottom:0;background:#f3f5f8}
 .home-top{padding:0 20px 20px;background:#f3f5f8}

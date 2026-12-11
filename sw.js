@@ -1,5 +1,5 @@
 /* 드투어 DRÉTOUR — 오프라인 껍데기 캐시 (네트워크 우선, 실패 시 캐시) */
-var CACHE = 'dretour-v13';
+var CACHE = 'dretour-v14';
 var ASSETS = ['./', './index.html', './styles.css', './supabase-sync.js', './shops.js', './app.js', './manifest.json', './icon.svg',
   './assets/sketch_meta.json', './assets/veil_neutral.png'];
 ['aline','bell','mermaid','semimermaid','slim','empire'].forEach(function (k) {
