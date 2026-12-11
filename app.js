@@ -838,23 +838,32 @@
     var guideBanner = '<button type="button" class="home-guide-banner" data-act="open-line-guide">' +
       '<div class="home-guide-copy">' +
         '<span class="home-guide-kicker">라인 · 소재 도감</span>' +
-        '<strong class="home-guide-title">원하는 실루엣, 한눈에 비교해요</strong>' +
+        '<strong class="home-guide-title"><span class="home-guide-mark">원하는 실루엣,</span> 한눈에 비교해요</strong>' +
       '</div>' +
       '<img class="home-guide-img" src="assets/card_aline.png" alt="" decoding="async">' +
       '</button>';
 
-    var tipsSection = '<section class="home-card">' +
-      '<div class="home-card-head">' +
+    var tipArts = ['assets/card_aline.png', 'assets/card_bell.png', 'assets/card_mermaid.png', 'assets/card_slim.png'];
+    var tipsSection = '<section class="home-sec">' +
+      '<div class="home-sec-head">' +
         '<h2 class="home-card-title">2026 피팅 가이드</h2>' +
         '<button type="button" class="home-card-more" data-act="open-tip" data-tip="0">더보기 ›</button>' +
       '</div>' +
-      '<div class="tip-row">' +
+      '<div class="tip-slider" id="tip-slider">' +
         TIP_ITEMS.map(function (t, i) {
-          return '<button type="button" class="tip-card" data-act="open-tip" data-tip="' + i + '">' +
-            '<span class="tip-tag">' + esc(t.tag) + '</span>' +
-            '<strong class="tip-title">' + esc(t.title) + '</strong>' +
-            '<span class="tip-sub">' + esc(t.sub) + '</span>' +
+          return '<button type="button" class="tip-slide' + (i % 2 === 1 ? ' is-alt' : '') + '" data-act="open-tip" data-tip="' + i + '">' +
+            '<div class="tip-slide-copy">' +
+              '<span class="tip-tag">' + esc(t.tag) + '</span>' +
+              '<strong class="tip-title">' + esc(t.title) + '</strong>' +
+              '<span class="tip-sub">' + esc(t.sub) + '</span>' +
+            '</div>' +
+            '<div class="tip-slide-art"><img src="' + tipArts[i % tipArts.length] + '" alt=""></div>' +
           '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="tip-dots" id="tip-dots">' +
+        TIP_ITEMS.map(function (_, i) {
+          return '<span class="tip-dot' + (i === 0 ? ' is-on' : '') + '"></span>';
         }).join('') +
       '</div>' +
       '</section>';
@@ -864,7 +873,7 @@
       return '<button type="button" class="quick-shop-chip" data-act="quick-shop" data-name="' + esc(qn) + '">+ ' + esc(qn) + '</button>';
     }).join('');
 
-    var shopsSection = '<section class="home-card">' +
+    var shopsSection = '<section class="home-sec">' +
       (shops.length
         ? '<div class="tour-list-head">' +
             '<span class="tour-count">내 드레스샵 <strong>' + shops.length + '</strong></span>' +
@@ -887,8 +896,8 @@
 
     var chkMap = loadChecklist();
     var chkDone = CHECKLIST_ITEMS.filter(function (c) { return !!chkMap[c.id]; }).length;
-    var checklistSection = '<section class="home-card">' +
-      '<div class="home-card-head">' +
+    var checklistSection = '<section class="home-sec">' +
+      '<div class="home-sec-head">' +
         '<h2 class="home-card-title">투어 당일 준비물</h2>' +
         '<span class="home-card-badge">' + chkDone + '/' + CHECKLIST_ITEMS.length + '</span>' +
       '</div>' +
@@ -907,7 +916,9 @@
       '</section>';
 
     return '<div class="screen tour-screen home-screen">' +
-      head + hero + guideBanner + tipsSection + checklistSection + shopsSection + searchPill + appTabBar('tour') +
+      '<div class="home-top">' + head + hero + guideBanner + '</div>' +
+      '<div class="home-sheet">' + tipsSection + shopsSection + checklistSection + '</div>' +
+      searchPill + appTabBar('tour') +
       '</div>';
   }
 
@@ -3158,6 +3169,16 @@
     updateSaveInd();
     paintThumbs();
     if (r.name === 'fit') setupFitCanvas();
+    var ts = document.getElementById('tip-slider');
+    var td = document.getElementById('tip-dots');
+    if (ts && td) {
+      ts.addEventListener('scroll', function () {
+        var w = ts.clientWidth || 1;
+        var idx = Math.round(ts.scrollLeft / w);
+        var dots = td.querySelectorAll('.tip-dot');
+        for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('is-on', i === idx);
+      }, { passive: true });
+    }
   }
 
   function updateSaveInd() {

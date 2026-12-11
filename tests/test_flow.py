@@ -140,7 +140,7 @@ def main():
         check("첫 화면: 하단 탭바가 화면 바닥에 붙음",
               page.locator(".app-tabbar").count() == 1
               and page.locator(".home-guide-banner").count() == 1
-              and page.locator(".tip-card").count() == 4
+              and page.locator(".tip-slide").count() == 4
               and footer_gap(".app-tabbar") <= 2, footer_gap(".app-tabbar"))
         page.screenshot(path=os.path.join(ROOT, "preview-tour.png"))
 
