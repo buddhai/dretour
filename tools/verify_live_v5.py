@@ -190,6 +190,13 @@ with sync_playwright() as p:
     page4.screenshot(path=os.path.join(OUT, "dretour-live-v5-shop.png"))
     print("saved", os.path.join(OUT, "dretour-live-v5-shop.png"))
 
+    page.click('.tour-auth-btn')
+    page.wait_for_selector(".my-screen")
+    check("라이브 마이페이지: MY 버튼 진입 및 3칸 요약·카카오 로그인 표시",
+          page.locator(".my-screen .my-stat").count() == 3 and page.locator('[data-act="auth-kakao"]').count() == 1)
+    page.screenshot(path=os.path.join(OUT, "dretour-live-v5-my.png"))
+    print("saved", os.path.join(OUT, "dretour-live-v5-my.png"))
+
     # 데스크톱
     page3 = ctx.new_page()
     page3.set_viewport_size({"width": 1280, "height": 900})

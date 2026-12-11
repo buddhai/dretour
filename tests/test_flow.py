@@ -726,6 +726,14 @@ def main():
         check("키보드: Enter로 추천 샵 추가", kb["name"] == "클라라웨딩"
               and kb["ig"] == "https://www.instagram.com/clarawedding_official/", kb)
 
+        page.click('.tour-auth-btn')
+        page.wait_for_selector(".my-screen")
+        check("마이페이지: 우상단 MY 버튼으로 진입 및 메뉴 표시",
+              page.locator(".my-screen .my-stat").count() == 3 and page.locator('[data-act="auth-kakao"]').count() == 1)
+        page.screenshot(path=os.path.join(ROOT, "preview-my.png"))
+        page.click('.my-head [data-act="back"]')
+        page.wait_for_selector(".tour-screen")
+
         browser.close()
 
     errs = [e for e in errors if "service worker" not in e.lower()]

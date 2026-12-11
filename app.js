@@ -408,6 +408,7 @@
     var parts = h.split('/').filter(Boolean).map(function (p) { return decodeURIComponent(p); });
     if (parts[0] === 'cover') return { name: 'cover' };
     if (parts[0] === 'tour') return { name: 'tour' };
+    if (parts[0] === 'my') return { name: 'my' };
     if (parts[0] === 'shop' && parts[1]) {
       if (parts[2] === 'conditions') return { name: 'conditions', shopId: parts[1] };
       return { name: 'shop', shopId: parts[1] };
@@ -630,17 +631,9 @@
   function viewTour() {
     var tour = activeTour();
     var shops = tour ? tour.shops : [];
-    var auth = getAuth();
-    var sbUser = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getUser() : null;
-    var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
-    var authLabel = sbUser
-      ? (sbProf && sbProf.nickname ? sbProf.nickname : '내 계정')
-      : (auth === 'kakao' ? '내 계정' : '로그인');
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-      '<button type="button" class="tour-auth-btn' + (auth === 'kakao' || sbUser ? ' is-kakao' : '') + '" data-act="go" data-href="#/cover">' +
-        esc(authLabel) +
-      '</button>' +
+      '<button type="button" class="tour-auth-btn" data-act="go" data-href="#/my">MY</button>' +
       '</header>';
     var lead = '<h1 class="tour-lead">방문할 샵을 담고,<br>피팅을 기록하세요.</h1>';
     var quickNames = ['엘리자베스 럭스', '메종레브', '소유브라이덜', '아틀리에쿠', '로즈로사'];
@@ -683,6 +676,58 @@
       '</div>' +
       '<div class="shop-info-chips">' + igLine + telLink + '</div>' +
       '</div>';
+  }
+
+  function viewMy() {
+    var sbUser = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getUser() : null;
+    var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
+    var nick = (sbProf && sbProf.nickname) ? sbProf.nickname : '카카오 회원';
+    var tour = activeTour();
+    var shops = tour ? tour.shops : [];
+    var dressCount = shops.reduce(function (acc, s) { return acc + (s.dresses ? s.dresses.length : 0); }, 0);
+    var passLabel = (sbProf && sbProf.pass_active) ? '투어 패스' : '무료';
+
+    var profileCard = sbUser
+      ? '<div class="my-card">' +
+          '<div class="my-profile">' +
+            '<div class="my-avatar">' + esc(nick.slice(0, 1)) + '</div>' +
+            '<div class="my-prof-info">' +
+              '<div class="my-prof-name">' + esc(nick) + '</div>' +
+              '<div class="my-prof-sub">카카오 계정 연결됨</div>' +
+            '</div>' +
+            '<button type="button" class="my-logout" data-act="auth-logout">로그아웃</button>' +
+          '</div>' +
+        '</div>'
+      : '<div class="my-card">' +
+          '<div class="my-profile">' +
+            '<div class="my-avatar is-guest">?</div>' +
+            '<div class="my-prof-info">' +
+              '<div class="my-prof-name">로그인이 필요해요</div>' +
+              '<div class="my-prof-sub">로그인하면 투어 기록이 계정에 저장돼요</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-kakao my-login-btn" data-act="auth-kakao">' +
+            SVG.kakao + '<span>카카오로 로그인</span>' +
+          '</button>' +
+        '</div>';
+
+    return '<div class="screen my-screen">' +
+      '<header class="my-head">' +
+        '<button type="button" class="iconbtn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
+        '<h1 class="my-head-title">마이페이지</h1>' +
+      '</header>' +
+      profileCard +
+      '<div class="my-stats">' +
+        '<div class="my-stat"><div class="my-stat-val">' + shops.length + '곳</div><div class="my-stat-lbl">방문 샵</div></div>' +
+        '<div class="my-stat"><div class="my-stat-val">' + dressCount + '벌</div><div class="my-stat-lbl">피팅 기록</div></div>' +
+        '<div class="my-stat"><div class="my-stat-val">' + esc(passLabel) + '</div><div class="my-stat-lbl">이용 플랜</div></div>' +
+      '</div>' +
+      '<div class="my-menu">' +
+        (sbUser ? '<button type="button" class="my-row" data-act="sync-now"><span>데이터 동기화</span><span class="my-row-val">지금 동기화 ›</span></button>' : '') +
+        '<button type="button" class="my-row" data-act="go" data-href="#/cover"><span>서비스 소개 표지</span><span class="my-row-val">보기 ›</span></button>' +
+        '<div class="my-row"><span>버전</span><span class="my-row-val">1.0</span></div>' +
+      '</div>' +
+    '</div>';
   }
 
   function viewShop(shopId) {
@@ -2387,6 +2432,8 @@
       html = viewCover();
     } else if (r.name === 'tour') {
       html = viewTour();
+    } else if (r.name === 'my') {
+      html = viewMy();
     } else if (r.name === 'compare') {
       html = viewCompare();
     } else {
@@ -2712,6 +2759,32 @@
         setAuth('');
         go('#/cover');
         toast('로그아웃했어요.');
+        break;
+      case 'sync-now':
+        if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.getUser()) {
+          toast('서버와 동기화하고 있어요...');
+          window.DRETOUR_SYNC.pullAll().then(function (remoteTours) {
+            var cur = activeTour();
+            var localShopsCount = cur && cur.shops ? cur.shops.length : 0;
+            var remoteShopsCount = (remoteTours && remoteTours[0] && remoteTours[0].shops) ? remoteTours[0].shops.length : 0;
+            if (remoteTours && remoteTours.length > 0 && (remoteShopsCount > 0 || localShopsCount === 0)) {
+              db.tours = remoteTours.map(function (t) {
+                t.shops = (t.shops || []).map(normalizeShop);
+                return t;
+              });
+              db.activeTourId = db.tours[0].id;
+              saveNow(true);
+              render();
+              toast('계정 데이터를 불러왔어요.');
+            } else if (cur && localShopsCount > 0) {
+              window.DRETOUR_SYNC.pushTour(cur).then(function (ok) {
+                toast(ok ? '현재 기록을 계정에 저장했어요.' : '동기화에 실패했어요.');
+              });
+            } else {
+              toast('불러올 기록이 아직 없어요.');
+            }
+          });
+        }
         break;
       case 'auth-guest':
         if (!getAuth()) setAuth('guest');
