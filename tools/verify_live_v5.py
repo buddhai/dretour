@@ -118,17 +118,17 @@ with sync_playwright() as p:
     # 6종 라인 스케치 렌더
     for key in ("aline", "bell", "mermaid", "semimermaid", "slim", "empire"):
         page.click(f'[data-line="{key}"]')
-        page.wait_for_timeout(450)
-        px = page.evaluate("""() => { const c = document.querySelector('#base');
-            const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0;
-            for (let i=3;i<d.length;i+=4) if (d[i]>0) n++; return n; }""")
-        check(f"피팅: {key} 스케치 렌더", px > 5000, px)
+        page.wait_for_timeout(350)
+        cnt = page.locator("#v050-stage svg path").count()
+        check(f"피팅: {key} 스케치 렌더", cnt > 10, cnt)
 
     # 1번 드레스 표기
     body = page.inner_text("body")
     check("표기: '1번 드레스' 노출", "1번 드레스" in body)
 
-    # 2.5D 도구 — 꽃·비즈로 찍고 잉크 캔버스 픽셀 확인
+    # 2.5D 도구 — 그리기 모드 진입 후 꽃·비즈로 찍고 잉크 캔버스 픽셀 확인
+    page.click('[data-act="toggle-draw"]')
+    page.wait_for_selector('[data-tool="flower"]')
     def ink_pixels():
         return page.evaluate("""() => { const c = document.querySelector('#ink'); if (!c) return -1;
             const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0;
@@ -137,7 +137,7 @@ with sync_playwright() as p:
     for tool in ("lace", "flower", "veil", "pen", "bead", "undo", "clear"):
         check(f"도구: {tool} 버튼", page.locator(f'[data-tool="{tool}"]').count() >= 1)
 
-    box = page.locator("#base").bounding_box()
+    box = page.locator("#ink").bounding_box()
     page.locator('[data-tool="flower"]').click()
     page.wait_for_timeout(200)
     before = ink_pixels()

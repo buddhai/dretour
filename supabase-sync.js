@@ -164,7 +164,10 @@
                 lace: !!d.lace,
                 veil: !!d.veil,
                 beads: !!d.beads,
-                skirt: d.skirt || null
+                skirt: d.skirt || null,
+                v050Top: d.v050Top || null,
+                v050Detail: d.v050Detail || null,
+                overskirt: d.overskirt || null
               },
               sort_order: d.number || (idx + 1),
               updated_at: new Date().toISOString()
@@ -229,6 +232,9 @@
           veil: !!m.veil,
           beads: !!m.beads,
           skirt: m.skirt || null,
+          v050Top: m.v050Top || null,
+          v050Detail: m.v050Detail || null,
+          overskirt: m.overskirt || null,
           extra: typeof f.extra_fee === 'number' ? f.extra_fee : null,
           memo: f.memo || '',
           fav: !!f.liked,

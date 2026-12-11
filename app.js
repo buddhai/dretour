@@ -24,6 +24,75 @@
   var FABRICS = ['실크', '새틴', '레이스', '튤', '크레이프'];
   var STATES = ['새것', '샘플', '수선 있음', '오염 있음'];
 
+  var V050_TOPS = [
+    { id: 'straight', label: '일자 탑' },
+    { id: 'sweetheart', label: '하트 탑' },
+    { id: 'offshoulder', label: '오프숄더' },
+    { id: 'square', label: '스퀘어넥' },
+    { id: 'vneck', label: '브이넥' },
+    { id: 'boat', label: '보트넥' },
+    { id: 'halter', label: '홀터넥' },
+    { id: 'scoop', label: '라운드넥' },
+    { id: 'longsleeve', label: '시스루 긴팔' },
+    { id: 'spaghetti', label: '가는 끈 탑' },
+    { id: 'oneshoulder', label: '원숄더' },
+    { id: 'capsleeve', label: '캡소매' }
+  ];
+  var V050_FABRICS = [
+    { id: 'mikado', label: '미카도', value: '미카도' },
+    { id: 'satin', label: '새틴', value: '새틴' },
+    { id: 'tulle', label: '튤·망사', value: '튤' },
+    { id: 'lace', label: '레이스', value: '레이스' },
+    { id: 'organza', label: '오간자', value: '오간자' }
+  ];
+  var V050_DETAILS = [
+    { id: 'none', label: '장식 없음' },
+    { id: 'beads_fine', label: '잔잔비즈' },
+    { id: 'beads', label: '굵은 비즈' },
+    { id: 'floral', label: '꽃 레이스' },
+    { id: 'pearls', label: '진주' },
+    { id: 'drape', label: '드레이핑' },
+    { id: 'bow', label: '리본' },
+    { id: 'waistflower', label: '허리 꽃' }
+  ];
+  var V050_OVERSKIRTS = [
+    { id: 'none', label: '기본 치마' },
+    { id: 'swag', label: '사선 드레이프' },
+    { id: 'tiers', label: '겹치마' },
+    { id: 'pleats', label: '플리츠' },
+    { id: 'petals', label: '꽃잎 겹치마' },
+    { id: 'ruffles', label: '층층 프릴' }
+  ];
+
+  function toV050Dress(d) {
+    var lineMap = { aline: 'aline', bell: 'ball', mermaid: 'mermaid', semimermaid: 'trumpet', slim: 'slim', empire: 'aline' };
+    var topMap = {
+      '일자 탑': 'straight', '하트 탑': 'sweetheart', '하트넥': 'sweetheart',
+      '오프숄더': 'offshoulder', '스퀘어넥': 'square', '브이넥': 'vneck',
+      '보트넥': 'boat', '홀터': 'halter', '홀터넥': 'halter',
+      '라운드넥': 'scoop', '긴팔 볼레로': 'longsleeve', '시스루 긴팔': 'longsleeve',
+      '가는 끈 탑': 'spaghetti', '원숄더': 'oneshoulder', '캡소매': 'capsleeve'
+    };
+    var fabMap = { '미카도': 'mikado', '실크': 'satin', '새틴': 'satin', '튤': 'tulle', '튤·망사': 'tulle', '레이스': 'lace', '오간자': 'organza', '크레이프': 'mikado' };
+    var topId = d.v050Top || topMap[d.neckline] || (d.bolero === '긴팔 볼레로' ? 'longsleeve' : 'straight');
+    var fabId = fabMap[d.fabric] || 'satin';
+    var detailId = d.v050Detail || (d.beads ? 'beads' : d.lace ? 'floral' : 'none');
+    return {
+      sketchVersion: 2,
+      line: lineMap[d.line] || 'aline',
+      top: topId,
+      fabric: fabId,
+      volume: d.skirt === '풍성' ? 'full' : d.skirt === '차분' ? 'soft' : 'normal',
+      train: d.skirt === '트레인' ? 'long' : 'normal',
+      overskirt: d.overskirt || 'none',
+      detail: detailId,
+      beadSize: d.beads ? 'fine' : 'normal',
+      position: 'all',
+      veil: d.veil ? 'cathedral' : 'none',
+      color: 'white'
+    };
+  }
+
   var TOOLS = [
     { key: 'lace', label: '레이스', icon: 'lace' },
     { key: 'flower', label: '꽃', icon: 'flower' },
@@ -182,6 +251,9 @@
       lace: !!d.lace,
       veil: !!d.veil,
       beads: !!d.beads,
+      v050Top: d.v050Top || null,
+      v050Detail: d.v050Detail || null,
+      overskirt: d.overskirt || null,
       extra: d.extra == null ? null : +d.extra,
       memo: typeof d.memo === 'string' ? d.memo : '',
       fav: !!d.fav,
@@ -261,7 +333,8 @@
 
   var db = loadDB();
   var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false,
-    infoSheet: false, shopEdit: false, fitTab: null, sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
+    infoSheet: false, shopEdit: false, fitTab: 'line', fitSide: 'front', drawMode: false,
+    sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
   var activeFit = null;
   var fitObserver = null;
   var saveTimer = null;
@@ -436,13 +509,16 @@
   function blankDraft() {
     return {
       line: null, hold: false, holdReason: '', neckline: null, skirt: null, bolero: null, fabric: null,
-      condition: null, lighting: null, lace: false, veil: false, beads: false, extra: null,
+      condition: null, lighting: null, lace: false, veil: false, beads: false,
+      v050Top: null, v050Detail: null, overskirt: null, extra: null,
       memo: '', fav: false, actions: []
     };
   }
   function ensureFit(route) {
     var f = findShopById(route.shopId);
     if (!f) return null;
+    ui.drawMode = false;
+    ui.fitSide = 'front';
     if (route.dressId && route.dressId !== 'new') {
       var dress = null;
       for (var i = 0; i < f.shop.dresses.length; i++) if (f.shop.dresses[i].id === route.dressId) dress = f.shop.dresses[i];
@@ -456,7 +532,9 @@
           line: dress.line, hold: dress.hold, holdReason: dress.holdReason,
           neckline: dress.neckline, skirt: dress.skirt, bolero: dress.bolero, fabric: dress.fabric,
           condition: dress.condition, lighting: dress.lighting,
-          lace: dress.lace, veil: dress.veil, beads: !!dress.beads, extra: dress.extra,
+          lace: dress.lace, veil: dress.veil, beads: !!dress.beads,
+          v050Top: dress.v050Top || null, v050Detail: dress.v050Detail || null, overskirt: dress.overskirt || null,
+          extra: dress.extra,
           memo: dress.memo, fav: dress.fav,
           actions: (dress.drawing.actions || []).map(function (a) {
             return { tool: a.tool, pts: a.pts.map(function (p) { return { x: p.x, y: p.y }; }) };
@@ -480,6 +558,7 @@
               fabric: stored.data.fabric || null, condition: stored.data.condition || null,
               lighting: stored.data.lighting || null,
               lace: !!stored.data.lace, veil: !!stored.data.veil, beads: !!stored.data.beads,
+              v050Top: stored.data.v050Top || null, v050Detail: stored.data.v050Detail || null, overskirt: stored.data.overskirt || null,
               extra: stored.data.extra == null ? null : +stored.data.extra,
               memo: stored.data.memo || '', fav: !!stored.data.fav,
               actions: Array.isArray(stored.data.actions) ? stored.data.actions : []
@@ -487,6 +566,7 @@
           : blankDraft()
       };
     }
+    ui.fitTab = activeFit.data.line ? 'top' : 'line';
     return activeFit;
   }
   function applyFitToDress(fit) {
@@ -500,6 +580,7 @@
     dress.neckline = d.neckline; dress.skirt = d.skirt; dress.bolero = d.bolero; dress.fabric = d.fabric;
     dress.condition = d.condition; dress.lighting = d.lighting;
     dress.lace = !!d.lace; dress.veil = !!d.veil; dress.beads = !!d.beads;
+    dress.v050Top = d.v050Top || null; dress.v050Detail = d.v050Detail || null; dress.overskirt = d.overskirt || null;
     dress.extra = d.extra == null ? null : +d.extra;
     dress.memo = d.memo; dress.fav = !!d.fav;
     dress.drawing = { version: 1, actions: cloneActions(d.actions) };
@@ -802,60 +883,116 @@
     if (!f) return null;
     var shop = f.shop, d = activeFit.data;
 
-    var lineChips = LINE_KEYS.map(function (k) {
-      return '<button class="line-chip' + (d.line === k ? ' is-on' : '') + '" data-act="line" data-line="' + k + '" aria-pressed="' + (d.line === k) + '">' +
-        lineIcon(k) + '<span>' + LINE_LABEL[k] + '</span></button>';
-    }).join('');
+    var v50 = window.DRETOUR_V050 || null;
+    var activeTab = ui.fitTab || 'line';
+    var vDress = toV050Dress(d);
 
-    var toolChips = TOOLS.map(function (t) {
-      var on = (t.key === 'lace' && d.lace) || (t.key === 'veil' && d.veil) || (t.key !== 'lace' && t.key !== 'veil' && ui.tool === t.key && t.key !== 'undo' && t.key !== 'clear');
-      var disabled = (t.key === 'undo' || t.key === 'clear') && !d.actions.length;
-      return '<button class="tool-chip' + (on ? ' is-on' : '') + '" data-act="tool" data-tool="' + t.key + '" aria-pressed="' + on + '"' + (disabled ? ' disabled' : '') + '>' +
-        (t.icon ? '<span class="ti">' + SVG[t.icon] + '</span>' : '') + '<span>' + t.label + '</span></button>';
-    }).join('');
-
-    var attrSpec = [
-      { key: 'fabric', label: '질감', list: FABRICS },
-      { key: 'neckline', label: '탑', list: NECKLINES },
-      { key: 'skirt', label: '치마', list: SKIRTS },
-      { key: 'bolero', label: '소매', list: BOLEROS }
-    ];
-    var attrRow = attrSpec.map(function (a) {
-      var val = d[a.key];
-      var isDef = !val || (a.key === 'skirt' && val === '기본') || (a.key === 'bolero' && val === '볼레로 없음');
-      var open = ui.fitTab === a.key;
-      var text = isDef ? a.label : (val === '분리형 슬리브' ? '슬리브' : val.replace(' 볼레로', ''));
-      return '<button class="attr-chip' + (!isDef ? ' is-set' : '') + (open ? ' is-open' : '') + '" data-act="attr-tab" data-tab="' + a.key + '" aria-expanded="' + open + '">' +
-        '<span>' + esc(text) + '</span><span class="attr-caret">' + (open ? '▴' : '▾') + '</span></button>';
-    }).join('') +
-      '<button class="attr-chip' + (d.beads ? ' is-set' : '') + '" data-act="beads-toggle" aria-pressed="' + (!!d.beads) + '">잔잔비즈</button>';
-
-    var activeSpec = null;
-    for (var ai = 0; ai < attrSpec.length; ai++) if (attrSpec[ai].key === ui.fitTab) activeSpec = attrSpec[ai];
-    var attrSub = activeSpec
-      ? '<div class="attr-sub">' + activeSpec.list.map(function (v) {
-          var on = d[activeSpec.key] === v;
-          return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="attr-opt" data-key="' + activeSpec.key + '" data-value="' + esc(v) + '" aria-pressed="' + on + '">' + esc(v) + '</button>';
-        }).join('') + '</div>'
-      : '';
-
-    var tagParts = [LINE_LABEL[d.line]];
+    var tagParts = [];
+    if (d.line) tagParts.push(LINE_LABEL[d.line]);
     if (d.fabric) tagParts.push(d.fabric);
     if (d.neckline) tagParts.push(d.neckline);
     if (d.skirt && d.skirt !== '기본') tagParts.push(d.skirt);
-    if (d.bolero && d.bolero !== '볼레로 없음') tagParts.push(d.bolero);
     if (d.beads) tagParts.push('잔잔비즈');
-    if (d.lace) tagParts.push('레이스');
+    else if (d.lace) tagParts.push('레이스');
     if (d.veil) tagParts.push('베일');
 
     var stage = d.line
-      ? '<canvas id="base" class="stage-canvas"></canvas>' +
+      ? '<div id="v050-stage" class="v050-stage">' +
+          (v50 ? v50.renderDressSVG(vDress, { surfaceStyle: 'master', side: ui.fitSide || 'front', framing: 'figure' }) : '') +
+        '</div>' +
         '<canvas id="ink" class="stage-canvas layer-ink"></canvas>' +
-        '<span class="stage-tag">' + esc(tagParts.join(' · ')) + '</span>'
+        '<button class="side-pill" data-act="flip-side">' + (ui.fitSide === 'back' ? '뒷모습 ▾' : '앞모습 ▾') + '</button>' +
+        '<span class="stage-tag stage-tag--right">' + esc(tagParts.join(' · ')) + '</span>'
       : '<div class="stage-empty">' +
           '<span class="empty-line"></span>' +
           '<p>라인을 고르면 도안이 떠요</p>' +
         '</div>';
+
+    var TABS = [
+      { key: 'fabric', label: '소재' },
+      { key: 'line', label: '라인' },
+      { key: 'top', label: '상의' },
+      { key: 'skirt', label: '치마' },
+      { key: 'detail', label: '장식' },
+      { key: 'etc', label: '기타' }
+    ];
+    var tabBar = '<div class="v050-tabs">' + TABS.map(function (t) {
+      var on = !ui.drawMode && activeTab === t.key;
+      return '<button class="v050-tab' + (on ? ' is-on' : '') + '" data-act="v50-tab" data-tab="' + t.key + '" aria-pressed="' + on + '">' + t.label + '</button>';
+    }).join('') + '</div>';
+
+    var panelBody = '';
+    if (ui.drawMode) {
+      var toolChips = TOOLS.map(function (t) {
+        var on = (t.key === 'lace' && d.lace) || (t.key === 'veil' && d.veil) || (t.key !== 'lace' && t.key !== 'veil' && ui.tool === t.key && t.key !== 'undo' && t.key !== 'clear');
+        var disabled = (t.key === 'undo' || t.key === 'clear') && !d.actions.length;
+        return '<button class="tool-chip' + (on ? ' is-on' : '') + '" data-act="tool" data-tool="' + t.key + '" aria-pressed="' + on + '"' + (disabled ? ' disabled' : '') + '>' +
+          (t.icon ? '<span class="ti">' + SVG[t.icon] + '</span>' : '') + '<span>' + t.label + '</span></button>';
+      }).join('');
+      panelBody = '<div class="v050-panel v050-panel--draw"><div class="tool-row">' + toolChips + '</div></div>';
+    } else if (activeTab === 'fabric') {
+      panelBody = '<div class="v050-panel"><div class="v050-grid v050-grid--3">' +
+        V050_FABRICS.map(function (fb) {
+          var on = (d.fabric === fb.value || d.fabric === fb.label);
+          return '<button class="v050-card' + (on ? ' is-on' : '') + '" data-act="v50-fabric" data-value="' + esc(fb.value) + '" aria-pressed="' + on + '">' +
+            '<span class="v050-card-lbl">' + esc(fb.label) + '</span></button>';
+        }).join('') + '</div></div>';
+    } else if (activeTab === 'line') {
+      panelBody = '<div class="v050-panel"><div class="line-row">' +
+        LINE_KEYS.map(function (k) {
+          var on = d.line === k;
+          var iconHtml = (v50 && k !== 'empire')
+            ? '<span class="v050-line-svg">' + v50.renderLineIcon(k === 'bell' ? 'ball' : k === 'semimermaid' ? 'trumpet' : k) + '</span>'
+            : lineIcon(k);
+          return '<button class="line-chip' + (on ? ' is-on' : '') + '" data-act="line" data-line="' + k + '" aria-pressed="' + on + '">' +
+            iconHtml + '<span>' + LINE_LABEL[k] + '</span></button>';
+        }).join('') + '</div></div>';
+    } else if (activeTab === 'top') {
+      panelBody = '<div class="v050-panel v050-panel--scroll"><div class="v050-grid v050-grid--3">' +
+        V050_TOPS.map(function (tp) {
+          var on = (vDress.top === tp.id && (d.v050Top || d.neckline));
+          var svgIcon = v50 ? '<span class="v050-top-svg">' + v50.renderTopIcon(tp.id) + '</span>' : '';
+          return '<button class="v050-card v050-card--illus' + (on ? ' is-on' : '') + '" data-act="v50-top" data-id="' + tp.id + '" data-label="' + esc(tp.label) + '" aria-pressed="' + (!!on) + '">' +
+            svgIcon + '<span class="v050-card-lbl">' + esc(tp.label) + '</span></button>';
+        }).join('') + '</div></div>';
+    } else if (activeTab === 'skirt') {
+      panelBody = '<div class="v050-panel v050-panel--scroll">' +
+        '<div class="v050-subsec"><span class="v050-sublbl">실루엣</span><div class="v050-chips">' +
+        SKIRTS.map(function (sk) {
+          var on = (d.skirt || '기본') === sk;
+          return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="attr-opt" data-key="skirt" data-value="' + esc(sk) + '">' + esc(sk) + '</button>';
+        }).join('') + '</div></div>' +
+        '<div class="v050-subsec"><span class="v050-sublbl">겹치마 · 디테일</span><div class="v050-chips">' +
+        V050_OVERSKIRTS.map(function (ov) {
+          var on = (d.overskirt || 'none') === ov.id;
+          return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="v50-overskirt" data-id="' + ov.id + '">' + esc(ov.label) + '</button>';
+        }).join('') + '</div></div></div>';
+    } else if (activeTab === 'detail') {
+      panelBody = '<div class="v050-panel v050-panel--scroll"><div class="v050-chips">' +
+        V050_DETAILS.map(function (dt) {
+          var isFine = dt.id === 'beads_fine';
+          var on = isFine ? (!!d.beads && d.v050Detail === 'beads') : (!d.beads && (d.v050Detail || (d.lace ? 'floral' : 'none')) === dt.id);
+          return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="v50-detail" data-id="' + dt.id + '" aria-pressed="' + on + '">' + esc(dt.label) + '</button>';
+        }).join('') +
+        '<button class="sub-chip' + (d.veil ? ' is-on' : '') + '" data-act="tool" data-tool="veil" aria-pressed="' + (!!d.veil) + '">베일</button>' +
+        '</div></div>';
+    } else if (activeTab === 'etc') {
+      panelBody = '<div class="v050-panel"><div class="quick-bar">' +
+        '<span class="qb-icon">' + SVG.memo + '</span>' +
+        '<input id="memo" class="qb-input" type="text" placeholder="빠른 메모" value="' + esc(d.memo) + '" autocomplete="off">' +
+        '<span class="qb-div"></span>' +
+        '<span class="qb-icon">' + SVG.won + '</span>' +
+        '<input id="extra" class="qb-extra" type="text" inputmode="numeric" placeholder="추가금" value="' + (d.extra == null ? '' : d.extra.toLocaleString('ko-KR')) + '">' +
+        '<button class="qb-detail" data-act="sheet-open">상세</button>' +
+      '</div></div>';
+    }
+
+    var bottomActions = '<div class="v050-actions">' +
+      '<button class="v050-btn-draw' + (ui.drawMode ? ' is-on' : '') + '" data-act="toggle-draw">' +
+        '<span class="ti">' + SVG.pen + '</span><span>' + (ui.drawMode ? '완료' : '그리기') + '</span>' +
+      '</button>' +
+      '<button class="v050-btn-next" data-act="next-dress">다음 드레스 +</button>' +
+    '</div>';
 
     return '<div class="fit-screen">' +
       '<header class="fit-top">' +
@@ -864,24 +1001,11 @@
         '<button class="hold-pill' + (d.hold ? ' is-on' : '') + '" data-act="hold" aria-pressed="' + (!!d.hold) + '">' + (d.hold ? '보관 중' : '보관') + '</button>' +
         '<button class="heart-btn' + (d.fav ? ' is-on' : '') + '" data-act="fav" aria-label="찜" aria-pressed="' + (!!d.fav) + '">' + (d.fav ? SVG.heartFill : SVG.heart) + '</button>' +
       '</header>' +
-      '<div class="stage">' + stage + '</div>' +
-      '<div class="fit-bar">' +
-        '<div class="attr-row">' + attrRow + '</div>' +
-        attrSub +
-        '<div class="line-row">' + lineChips + '</div>' +
-        '<div class="tool-row">' + toolChips + '</div>' +
-      '</div>' +
-      '<div class="quick-bar">' +
-        '<span class="qb-icon">' + SVG.memo + '</span>' +
-        '<input id="memo" class="qb-input" type="text" placeholder="빠른 메모" value="' + esc(d.memo) + '" autocomplete="off">' +
-        '<span class="qb-div"></span>' +
-        '<span class="qb-icon">' + SVG.won + '</span>' +
-        '<input id="extra" class="qb-extra" type="text" inputmode="numeric" placeholder="추가금" value="' + (d.extra == null ? '' : d.extra.toLocaleString('ko-KR')) + '">' +
-        '<button class="qb-detail" data-act="sheet-open">상세</button>' +
-      '</div>' +
-      '<div class="fit-foot">' +
-        '<span></span>' +
-        '<button class="next-link" data-act="next-dress">다음 드레스 ›</button>' +
+      '<div class="stage stage--v050">' + stage + '</div>' +
+      '<div class="v050-dock">' +
+        tabBar +
+        panelBody +
+        bottomActions +
       '</div>' +
       '</div>';
   }
@@ -2377,13 +2501,21 @@
   function repaintSketches() {
     paintThumbs();
     if (!activeFit) return;
+    var v50Host = document.getElementById('v050-stage');
+    if (v50Host && window.DRETOUR_V050 && activeFit.data.line) {
+      v50Host.innerHTML = window.DRETOUR_V050.renderDressSVG(toV050Dress(activeFit.data), {
+        surfaceStyle: 'master', side: ui.fitSide || 'front', framing: 'figure'
+      });
+    }
     var base = document.getElementById('base');
     var stage = document.querySelector('.stage');
-    if (!base || !stage) return;
-    var w = stage.clientWidth, h = stage.clientHeight;
-    if (!w || !h) return;
-    var ctx = sizeCanvas(base, w, h);
-    paintSceneBase(ctx, w, h, activeFit.data);
+    if (base && stage) {
+      var w = stage.clientWidth, h = stage.clientHeight;
+      if (w && h) {
+        var ctx = sizeCanvas(base, w, h);
+        paintSceneBase(ctx, w, h, activeFit.data);
+      }
+    }
     drawInkLayer();
   }
 
@@ -2415,13 +2547,15 @@
     var stage = document.querySelector('.stage');
     var base = document.getElementById('base');
     var ink = document.getElementById('ink');
-    if (!stage || !base || !ink || !activeFit || !activeFit.data.line) return;
+    if (!stage || !ink || !activeFit || !activeFit.data.line) return;
 
     function paintAll() {
       var w = stage.clientWidth, h = stage.clientHeight;
       if (!w || !h) return;
-      var ctxB = sizeCanvas(base, w, h);
-      paintSceneBase(ctxB, w, h, activeFit.data);
+      if (base) {
+        var ctxB = sizeCanvas(base, w, h);
+        paintSceneBase(ctxB, w, h, activeFit.data);
+      }
       var ctxI = sizeCanvas(ink, w, h);
       paintInk(ctxI, w, h, activeFit.data.actions, { line: activeFit.data.line });
     }
@@ -3265,6 +3399,53 @@
       case 'shop-sheet-open': openShopSheet(); break;
       case 'shop-sheet-close': closeShopSheet(); break;
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
+      case 'v50-tab':
+        ui.drawMode = false;
+        ui.fitTab = el.getAttribute('data-tab');
+        render();
+        break;
+      case 'toggle-draw':
+        ui.drawMode = !ui.drawMode;
+        render();
+        break;
+      case 'flip-side':
+        ui.fitSide = ui.fitSide === 'back' ? 'front' : 'back';
+        render();
+        break;
+      case 'v50-fabric':
+        if (activeFit) {
+          activeFit.data.fabric = el.getAttribute('data-value');
+          if (activeFit.data.fabric === '레이스') activeFit.data.lace = true;
+          snapshotFit(); saveDraftStorage(); render();
+        }
+        break;
+      case 'v50-top':
+        if (activeFit) {
+          activeFit.data.v050Top = el.getAttribute('data-id');
+          activeFit.data.neckline = el.getAttribute('data-label');
+          snapshotFit(); saveDraftStorage(); render();
+        }
+        break;
+      case 'v50-overskirt':
+        if (activeFit) {
+          activeFit.data.overskirt = el.getAttribute('data-id');
+          snapshotFit(); saveDraftStorage(); render();
+        }
+        break;
+      case 'v50-detail':
+        if (activeFit) {
+          var did = el.getAttribute('data-id');
+          if (did === 'beads_fine') {
+            activeFit.data.beads = true;
+            activeFit.data.v050Detail = 'beads';
+          } else {
+            activeFit.data.beads = false;
+            activeFit.data.v050Detail = did;
+            activeFit.data.lace = (did === 'floral');
+          }
+          snapshotFit(); saveDraftStorage(); render();
+        }
+        break;
       case 'attr-tab': actAttrTab(el.getAttribute('data-tab')); break;
       case 'attr-opt': actAttrOpt(el.getAttribute('data-key'), el.getAttribute('data-value')); break;
       case 'beads-toggle': actBeadsToggle(); break;
@@ -3366,6 +3547,9 @@
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
   document.addEventListener('change', onInput);
+  window.addEventListener('dretour:v050-ready', function () {
+    if (activeFit) render();
+  });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && ui.shopSheet) {

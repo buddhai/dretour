@@ -223,24 +223,30 @@ def main():
         page.wait_for_selector('[data-act="new-dress"]')
         page.click('[data-act="new-dress"]')
         page.wait_for_selector(".stage-empty")
-        check("피팅: 라인 선택 전 도안 없음", page.locator("#base").count() == 0 and page.locator(".stage-empty").count() == 1)
+        check("피팅: 라인 선택 전 도안 없음", page.locator("#v050-stage").count() == 0 and page.locator(".stage-empty").count() == 1)
         check("피팅: 빈 도안 안내는 한 줄", page.locator(".stage-empty span").count() == 1
               and "메모만 남겨도" not in page.inner_text(".stage-empty"))
-        labels = page.eval_on_selector_all(".line-chip span", "els => els.map(e => e.textContent.trim())")
+        labels = page.eval_on_selector_all(".line-chip > span:last-child", "els => els.map(e => e.textContent.trim())")
         check("피팅: 라인 칩 6종", labels == ["A라인", "벨라인", "머메이드", "세미머메이드", "슬림", "엠파이어"], labels)
+        page.click('[data-act="toggle-draw"]')
+        page.wait_for_selector(".tool-chip")
         check("피팅: 도구 칩 7종", page.locator(".tool-chip").count() == 7, page.locator(".tool-chip").count())
         check("피팅: 도구 이름 유지",
               [t.strip() for t in page.eval_on_selector_all(".tool-chip span:last-child", "els => els.map(e => e.textContent)")] ==
               ["레이스", "꽃", "베일", "펜", "비즈", "되돌리기", "지우기"])
+        page.click('[data-act="toggle-draw"]')
+        page.wait_for_selector('[data-line="aline"]')
 
         page.click('[data-line="aline"]')
         page.wait_for_selector("#ink")
         page.wait_for_timeout(250)
-        check("피팅: A라인 선택 시 도안 표시", page.locator("#base").count() == 1)
-        chips = page.eval_on_selector_all(".line-chip-img", "els => els.map(e => [e.getAttribute('src'), e.naturalWidth])")
-        check("피팅: 라인 칩 6종이 크로키 이미지", len(chips) == 6 and all(w > 0 for _, w in chips), chips)
-        base_px = wait_pixels(page, "#base", 5000)
-        check("피팅: 크로키 스케치가 실제로 그려짐(픽셀)", base_px > 5000, base_px)
+        check("피팅: A라인 선택 시 도안 표시", page.locator("#v050-stage svg").count() == 1)
+        chips = page.eval_on_selector_all(".line-chip svg, .line-chip-img", "els => els.map(e => e.getBoundingClientRect().width)")
+        check("피팅: 라인 칩 6종이 크로키 이미지", len(chips) == 6 and all(w > 0 for w in chips), chips)
+        svg_paths = page.locator("#v050-stage svg path").count()
+        check("피팅: 크로키 스케치가 실제로 그려짐(픽셀)", svg_paths > 10, svg_paths)
+        page.click('[data-act="toggle-draw"]')
+        page.wait_for_selector(".tool-chip")
 
         box = page.locator("#ink").bounding_box()
 
@@ -319,6 +325,7 @@ def main():
         page.mouse.up()
         page.wait_for_timeout(150)
 
+        svg_before = len(page.inner_html("#v050-stage"))
         # 4) 레이스·베일 토글
         page.click('[data-tool="lace"]')
         page.wait_for_timeout(250)
@@ -328,8 +335,11 @@ def main():
         page.wait_for_timeout(250)
         check("데코: 베일 토글 켜짐", page.get_attribute('[data-tool="veil"]', 'aria-pressed') == 'true')
         check("데코: 무대 라벨에 베일", "베일" in page.inner_text(".stage-tag"))
-        lace_px = wait_pixels(page, "#base", base_px + 300)
-        check("데코: 레이스·베일 레이어가 도안 위에 그려짐", lace_px > base_px, f"{base_px} → {lace_px}")
+        svg_after = len(page.inner_html("#v050-stage"))
+        check("데코: 레이스·베일 레이어가 도안 위에 그려짐", svg_after > svg_before, f"{svg_before} → {svg_after}")
+        page.click('[data-act="toggle-draw"]')
+        page.click('[data-act="v50-tab"][data-tab="etc"]')
+        page.wait_for_selector("#memo")
 
         # 빠른 메모·추가금
         memo1 = "어깨선이 마음에 듦. 허리 밴드가 살짝 답답함."
@@ -379,11 +389,13 @@ def main():
         check("헤더: 찜 토글", page.get_attribute(".heart-btn", "aria-pressed") == "true")
 
         # 5) 다음 드레스
-        page.click(".next-link")
+        page.click('[data-act="next-dress"]')
         page.wait_for_selector(".stage-empty")
         page.wait_for_timeout(250)
         check("다음 드레스: 같은 샵에서 새 벌", "2번 드레스" in page.inner_text(".fit-title"), page.inner_text(".fit-title"))
         memo2 = "없으면 허리가 답답함."
+        page.click('[data-act="v50-tab"][data-tab="etc"]')
+        page.wait_for_selector("#memo")
         page.fill("#memo", memo2)
         page.wait_for_timeout(200)
         page.click('.fit-top [data-act="go"]')
@@ -404,6 +416,8 @@ def main():
         page.click('[data-line="bell"]')
         page.wait_for_selector("#ink")
         page.wait_for_timeout(200)
+        page.click('[data-act="v50-tab"][data-tab="etc"]')
+        page.wait_for_selector("#memo")
         page.fill("#memo", "치마 볼륨이 큼. 키가 작아 보임.")
         page.wait_for_timeout(150)
         page.click(".heart-btn")
@@ -467,7 +481,11 @@ def main():
         page.wait_for_selector("#ink")
         page.wait_for_timeout(400)
         check("복원: 같은 샵·같은 벌 열림", "메종 레브" in page.inner_text(".fit-title") and "1번 드레스" in page.inner_text(".fit-title"))
+        page.click('[data-act="v50-tab"][data-tab="etc"]')
+        page.wait_for_selector("#memo")
         check("복원: 메모 그대로", page.input_value("#memo") == memo1, page.input_value("#memo"))
+        page.click('[data-act="toggle-draw"]')
+        page.wait_for_selector('[data-tool="lace"]')
         check("복원: 레이스·베일 토글 유지",
               page.get_attribute('[data-tool="lace"]', 'aria-pressed') == 'true' and page.get_attribute('[data-tool="veil"]', 'aria-pressed') == 'true')
         ink_px = page.evaluate("""() => {
@@ -479,9 +497,10 @@ def main():
         check("복원: 그린 꽃·비즈가 다시 그려짐", ink_px > 1000, ink_px)
         check("복원: 동작 수 일치", actions_saved >= 5, actions_saved)
 
-        # 스크린샷은 레이스만 — 베일은 켜고 끄는 기능으로 확인했고, 도안이 가장 선명한 상태로 남긴다
+        # 스크린샷은 레이스만 — 베일은 켜고 끄는 기능으로 확인했고, 상의 탭이 열린 상태로 남긴다
         page.click('[data-tool="veil"]')
-        page.wait_for_timeout(2600)
+        page.click('[data-act="v50-tab"][data-tab="top"]')
+        page.wait_for_timeout(1200)
         page.screenshot(path=OUT_FIT)
         print("saved", OUT_FIT)
 
