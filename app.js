@@ -727,6 +727,24 @@
     '</div>';
   }
 
+  var CHECKLIST_KEY = 'dretour.v1.checklist';
+  var CHECKLIST_ITEMS = [
+    { id: 'bra', title: '누드브라 · 심리스 속옷', sub: '오프숄더·깊은 넥라인 피팅 필수' },
+    { id: 'shorts', title: '스킨톤 속바지 · 얇은 가디건', sub: '환복 대기 중 체온 유지' },
+    { id: 'fee', title: '피팅비 현금 · 계좌이체 준비', sub: '샵당 5.5~11만 원 내외' },
+    { id: 'ref', title: '원하는 무드 레퍼런스 3~5장', sub: '선호 실루엣·디테일 공유용' },
+    { id: 'heel', title: '본식 웨딩슈즈 굽 높이 메모', sub: '7~10cm 기준 기장 체크' },
+    { id: 'hall', title: '예식장 홀 조명·버진로드 사진', sub: '실크/비즈 추천 상담용' }
+  ];
+
+  function loadChecklist() {
+    try { return JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveChecklist(map) {
+    try { localStorage.setItem(CHECKLIST_KEY, JSON.stringify(map || {})); } catch (e) {}
+  }
+
   var TIP_ITEMS = [
     {
       tag: '본식 · 촬영',
@@ -867,8 +885,29 @@
       '<span>청담 드레스샵 ' + SHOP_DB.length + '곳 검색하기</span>' +
       '</button>';
 
+    var chkMap = loadChecklist();
+    var chkDone = CHECKLIST_ITEMS.filter(function (c) { return !!chkMap[c.id]; }).length;
+    var checklistSection = '<section class="home-card">' +
+      '<div class="home-card-head">' +
+        '<h2 class="home-card-title">투어 당일 준비물</h2>' +
+        '<span class="home-card-badge">' + chkDone + '/' + CHECKLIST_ITEMS.length + '</span>' +
+      '</div>' +
+      '<div class="chk-list">' +
+        CHECKLIST_ITEMS.map(function (c) {
+          var done = !!chkMap[c.id];
+          return '<button type="button" class="chk-row' + (done ? ' is-done' : '') + '" data-act="toggle-chk" data-id="' + c.id + '">' +
+            '<span class="chk-box">' + (done ? '✓' : '') + '</span>' +
+            '<span class="chk-text">' +
+              '<span class="chk-title">' + esc(c.title) + '</span>' +
+              '<span class="chk-sub">' + esc(c.sub) + '</span>' +
+            '</span>' +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      '</section>';
+
     return '<div class="screen tour-screen home-screen">' +
-      head + hero + guideBanner + tipsSection + shopsSection + searchPill + appTabBar('tour') +
+      head + hero + guideBanner + tipsSection + checklistSection + shopsSection + searchPill + appTabBar('tour') +
       '</div>';
   }
 
@@ -3574,6 +3613,16 @@
       case 'shop-sheet-close': closeShopSheet(); break;
       case 'open-line-guide': openLineGuide(); break;
       case 'open-tip': openTipModal(+el.getAttribute('data-tip')); break;
+      case 'toggle-chk': {
+        var cid = el.getAttribute('data-id');
+        if (cid) {
+          var m = loadChecklist();
+          m[cid] = !m[cid];
+          saveChecklist(m);
+          render();
+        }
+        break;
+      }
       case 'explore-add': {
         var exName = el.getAttribute('data-name');
         if (exName) {
