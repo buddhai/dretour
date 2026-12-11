@@ -276,13 +276,16 @@
     var el = document.getElementById('save-error');
     if (el) el.hidden = !on;
   }
-  function saveNow() {
+  function saveNow(skipSync) {
     clearTimeout(saveTimer);
     saveTimer = null;
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
       setSaveState('saved');
       showSaveError(false);
+      if (!skipSync && window.DRETOUR_SYNC && activeTour()) {
+        window.DRETOUR_SYNC.syncActive(activeTour());
+      }
       return true;
     } catch (e) {
       setSaveState('error');
@@ -591,6 +594,11 @@
 
   function viewCover() {
     var auth = getAuth();
+    var sbUser = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getUser() : null;
+    var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
+    var kakaoLabel = sbUser
+      ? ((sbProf && sbProf.nickname ? sbProf.nickname + '님으로 ' : '') + '계속하기')
+      : '카카오로 시작하기';
     return '<div class="screen cover-screen">' +
       '<header class="tourbar">' +
         '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
@@ -608,11 +616,13 @@
       '</div>' +
       '<div class="cover-actions">' +
         '<button type="button" class="btn btn-kakao" data-act="auth-kakao">' +
-          SVG.kakao + '<span>카카오로 시작하기</span>' +
+          SVG.kakao + '<span>' + esc(kakaoLabel) + '</span>' +
         '</button>' +
-        '<button type="button" class="btn btn-cover-guest" data-act="auth-guest">' +
-          (auth === 'kakao' ? '샵 목록으로 돌아가기' : '로그인 없이 둘러보기') +
-        '</button>' +
+        (sbUser
+          ? '<button type="button" class="btn btn-cover-guest" data-act="auth-logout">로그아웃</button>'
+          : '<button type="button" class="btn btn-cover-guest" data-act="auth-guest">' +
+              (auth === 'kakao' ? '샵 목록으로 돌아가기' : '로그인 없이 둘러보기') +
+            '</button>') +
       '</div>' +
     '</div>';
   }
@@ -661,10 +671,10 @@
   function shopInfoBlock(shop) {
     var where = shop.addr || '';
     var telLink = shop.tel
-      ? '<a class="shop-chip" href="tel:' + esc(shop.tel.replace(/[^0-9+]/g, '')) + '">' + esc(shop.tel) + '</a>'
+      ? '<a class="shop-chip" href="tel:' + esc(shop.tel.replace(/[^0-9+]/g, '')) + '" data-ev="tel_click" data-shop-name="' + esc(shop.name) + '">' + esc(shop.tel) + '</a>'
       : '';
     var igLine = shop.ig
-      ? '<a class="shop-chip is-ig" href="' + esc(shop.ig) + '" target="_blank" rel="noopener">인스타그램<span class="ext">↗</span></a>'
+      ? '<a class="shop-chip is-ig" href="' + esc(shop.ig) + '" target="_blank" rel="noopener" data-ev="ig_click" data-shop-name="' + esc(shop.name) + '">인스타그램<span class="ext">↗</span></a>'
       : '<button class="shop-chip is-empty" data-act="shop-info-open" data-shop="' + shop.id + '">인스타 추가</button>';
     return '<div class="shop-info">' +
       '<div class="shop-info-row">' +
@@ -2668,6 +2678,12 @@
 
   /* --------------------------------------------------------------- handlers */
   function onClick(e) {
+    if (e.target.closest) {
+      var evEl = e.target.closest('[data-ev]');
+      if (evEl && window.DRETOUR_SYNC) {
+        window.DRETOUR_SYNC.logEvent(evEl.getAttribute('data-shop-name'), evEl.getAttribute('data-ev'));
+      }
+    }
     if (e.target.closest && e.target.closest('details')) return;
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
@@ -2677,9 +2693,25 @@
       case 'go': e.preventDefault(); go(el.getAttribute('data-href')); break;
       case 'back': e.preventDefault(); back(); break;
       case 'auth-kakao':
-        setAuth('kakao');
-        go('#/tour');
-        toast('카카오 계정으로 시작했어요.');
+        if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.getUser()) {
+          setAuth('kakao');
+          go('#/tour');
+        } else if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.isReady()) {
+          toast('카카오 로그인으로 연결할게요.');
+          window.DRETOUR_SYNC.signInWithKakao().then(function (r) {
+            if (!r || !r.ok) toast('카카오 로그인을 열지 못했어요.');
+          });
+        } else {
+          setAuth('kakao');
+          go('#/tour');
+          toast('카카오 계정으로 시작했어요.');
+        }
+        break;
+      case 'auth-logout':
+        if (window.DRETOUR_SYNC) window.DRETOUR_SYNC.signOut();
+        setAuth('');
+        go('#/cover');
+        toast('로그아웃했어요.');
         break;
       case 'auth-guest':
         if (!getAuth()) setAuth('guest');
@@ -2699,6 +2731,7 @@
           tour.shops.push(ns);
           tour.updatedAt = nowIso();
           saveNow();
+          if (window.DRETOUR_SYNC) window.DRETOUR_SYNC.logEvent(ns.name, 'add_shop', { source: 'quick' });
           ui.pickedMeta = null;
           ui.justAddedId = ns.id;
           render();
@@ -2871,4 +2904,34 @@
   }
 
   render();
+
+  if (window.DRETOUR_SYNC) {
+    window.DRETOUR_SYNC.start(function (user) {
+      if (!user) {
+        if (currentRoute().name === 'cover') render();
+        return;
+      }
+      setAuth('kakao');
+      window.DRETOUR_SYNC.pullAll().then(function (remoteTours) {
+        if (remoteTours && remoteTours.length > 0) {
+          db.tours = remoteTours.map(function (t) {
+            t.shops = (t.shops || []).map(normalizeShop);
+            return t;
+          });
+          db.activeTourId = db.tours[0].id;
+          saveNow(true);
+        } else if (remoteTours && remoteTours.length === 0) {
+          var cur = activeTour();
+          if (cur && cur.shops && cur.shops.length) {
+            window.DRETOUR_SYNC.pushTour(cur);
+          }
+        }
+        if (currentRoute().name === 'cover' || !location.hash || location.hash === '#/') {
+          go('#/tour');
+        } else {
+          render();
+        }
+      });
+    });
+  }
 })();

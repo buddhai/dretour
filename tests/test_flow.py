@@ -110,8 +110,9 @@ def main():
               and page.locator(".cover-trio .cover-card").count() == 3
               and page.locator('[data-act="auth-kakao"]').count() == 1
               and page.locator('[data-act="auth-guest"]').count() == 1)
+        check("Supabase Sync SDK 로드 확인", page.evaluate("() => !!(window.DRETOUR_SYNC && window.DRETOUR_SYNC.isReady())"))
         page.screenshot(path=os.path.join(ROOT, "preview-cover.png"))
-        page.click('[data-act="auth-kakao"]')
+        page.click('[data-act="auth-guest"]')
         page.wait_for_selector(".tour-screen")
         page.wait_for_timeout(150)
 
