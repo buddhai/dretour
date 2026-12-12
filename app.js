@@ -1026,22 +1026,13 @@
         '<h1 class="my-head-title">마이페이지</h1>' +
       '</header>' +
       profileCard +
-      '<div class="my-stats">' +
-        '<div class="my-stat"><div class="my-stat-val">' + shops.length + '곳</div><div class="my-stat-lbl">드레스샵</div></div>' +
-        '<div class="my-stat"><div class="my-stat-val">' + dressCount + '벌</div><div class="my-stat-lbl">피팅 기록</div></div>' +
-        '<div class="my-stat"><div class="my-stat-val">' + esc(passLabel) + '</div><div class="my-stat-lbl">이용 플랜</div></div>' +
-      '</div>' +
       '<div class="my-menu">' +
+        '<button type="button" class="my-row" data-act="go" data-href="#/tour"><span>내 투어 기록</span><span class="my-row-val">' + shops.length + '곳 · ' + dressCount + '벌 ›</span></button>' +
         (sbUser ? '<button type="button" class="my-row" data-act="sync-now"><span>데이터 동기화</span><span class="my-row-val">지금 동기화 ›</span></button>' : '') +
         '<button type="button" class="my-row" data-act="go" data-href="#/explore"><span>청담 드레스샵 ' + SHOP_DB.length + '곳 둘러보기</span><span class="my-row-val">탐색 ›</span></button>' +
         '<button type="button" class="my-row" data-act="go" data-href="#/compare"><span>내 드레스샵 비교하기</span><span class="my-row-val">비교 ›</span></button>' +
         '<button type="button" class="my-row" data-act="go" data-href="#/cover"><span>서비스 소개 표지</span><span class="my-row-val">보기 ›</span></button>' +
         '<div class="my-row"><span>버전</span><span class="my-row-val">1.0</span></div>' +
-      '</div>' +
-      '<div class="my-tip-card">' +
-        '<div class="my-tip-kicker">투어 팁</div>' +
-        '<div class="my-tip-title">샵마다 드레스 1픽을 골라 비교 화면에 올려보세요</div>' +
-        '<div class="my-tip-sub">혜택 마감 카운트다운과 요약 카드 이미지를 한 번에 저장할 수 있어요.</div>' +
       '</div>' +
       appTabBar('my') +
     '</div>';
