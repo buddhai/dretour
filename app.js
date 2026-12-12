@@ -494,9 +494,12 @@
     }
     if (parts[0] === 'fit' && parts[1]) return { name: 'fit', shopId: parts[1], dressId: parts[2] || 'new' };
     if (parts[0] === 'compare') return { name: 'compare' };
+    if (parts[0] === 'guides') return { name: 'guides' };
+    if (parts[0] === 'guide' && parts[1] != null) return { name: 'guide', guideIdx: parts[1] };
+    if (parts[0] === 'encyclopedia') return { name: 'encyclopedia' };
     return { name: 'cover' };
   }
-  function routeKey(r) { return [r.name, r.shopId || '', r.dressId || '', r.tourId || ''].join('|'); }
+  function routeKey(r) { return [r.name, r.shopId || '', r.dressId || '', r.tourId || '', r.guideIdx || ''].join('|'); }
   function go(href) {
     if (location.hash === href) render();
     else location.hash = href;
@@ -750,57 +753,151 @@
       tag: '본식 · 촬영',
       title: '홀 조명으로 고르는 실크 vs 비즈',
       sub: '채플·하우스 vs 호텔 어두운 홀',
-      body: '• 밝은 채플·하우스·야외 홀: 자연광과 밝은 조명 아래선 미카도·실크의 광택과 드레이프가 선명하게 살아요.\n• 어두운 호텔·컨벤션 홀: 스포트라이트가 강하므로 잔잔비즈·진주·입체 레이스가 반짝임을 잡아줘요.\n• 본식/촬영 구분: 촬영용은 과감한 머메이드·컬러·볼레로 변형이 좋고, 본식용은 버진로드 뒤태(트레인·베일)를 꼭 확인하세요.'
+      art: 'assets/card_semimermaid.png',
+      lead: '드레스 원단은 샵 조명이 아니라 내 예식장 조명에서 살아야 합니다. 투어 전 홀 밝기부터 확인하고 피팅 순서를 잡으세요.',
+      sections: [
+        {
+          heading: '예식 홀 조명별 추천 원단',
+          items: [
+            { title: '밝은 채플 · 하우스 · 야외 홀', desc: '자연광과 전체 조명이 밝아 비즈 반사보다 원단 자체의 결이 돋보여요. 미카도 실크, 도비 실크, 깔끔한 오간자·레이스 조합이 가장 또렷하게 나옵니다.' },
+            { title: '어두운 호텔 · 컨벤션 · 웨딩홀', desc: '핀조명(스포트라이트)이 위에서 강하게 떨어지므로 잔잔한 비즈, 진주, 크리스탈, 입체 플라워 레이스가 움직일 때마다 반짝임을 잡아줍니다.' },
+            { title: '중간 밝기 일반 홀', desc: '상체는 레이스나 잔잔한 비즈로 얼굴빛을 밝히고 스커트는 튤·실크로 내려가는 믹스 타입이 사진과 실물 밸런스가 가장 좋아요.' }
+          ]
+        },
+        {
+          heading: '본식 vs 촬영 드레스 고르는 기준',
+          items: [
+            { title: '본식 드레스', desc: '하객 시선은 앞모습 30%, 버진로드 뒷모습 70%예요. 트레인 길이, 힙라인 핏, 베일을 얹었을 때의 뒤태를 꼭 확인하세요.' },
+            { title: '스튜디오 촬영 드레스', desc: '정면 상체 컷이 대부분이라 넥라인·볼레로 변형이 풍부한 벌, 과감한 머메이드, 유색이나 셔링 디테일이 사진에 잘 남습니다.' }
+          ]
+        }
+      ],
+      askTip: '피팅 전 샵에 예식장 홀 사진 2~3장을 보여주며 “저희 홀 조명 아래서 제일 잘 사는 원단으로 먼저 입어보고 싶어요”라고 말하면 추천 정확도가 확 올라갑니다.'
     },
     {
       tag: '예산 체크',
       title: '투어 전 꼭 묻는 숨은 추가금',
       sub: '헬퍼비 · 상위라인 · 가봉비 정리',
-      body: '• 헬퍼비: 기본 견적과 별도로 현장에서 25~35만 원 내외(교통·식대 별도 여부 확인).\n• 상위 라인·신상 추가금: 블랙라벨/수입/신상 라인 지정 시 30~100만 원대 추가금이 붙을 수 있어요.\n• 기타 부속: 2부 유색 드레스, 피팅비(샵당 5.5~11만 원), 촬영·본식 가봉비 포함 여부를 조건 메모에 적어두세요.'
+      art: 'assets/veil_neutral.png',
+      lead: '기본 견적만 보고 결정하면 본식 직전 가봉 단계에서 50~150만 원이 더 붙기 쉽습니다. 투어 자리에서 항목별 유무를 숫자로 확인해 두세요.',
+      sections: [
+        {
+          heading: '청담 샵 기준 5대 추가금 체크리스트',
+          items: [
+            { title: '1. 헬퍼비 (25~35만 원 내외)', desc: '대부분 스드메 기본 견적과 별도로 현장에서 이모님께 직접 드립니다. 지방·야외 예식 출장비, 2부 드레스 연장비, 식대 포함 여부를 미리 물어보세요.' },
+            { title: '2. 상위 라인 · 신상 지정금 (30~100만 원+)', desc: '샵마다 기본 라인 외에 블랙라벨·수입·신상 라인이 나뉘어요. 오늘 마음에 든 드레스가 기본인지, 추가금이 붙는 라인인지 홀딩 번호와 함께 적어두세요.' },
+            { title: '3. 피팅비 · 가봉비 (5.5~11만 원)', desc: '투어 피팅비는 샵당 5.5~11만 원 선이고, 촬영 가봉·본식 가봉 때 별도 비용이나 원본 구매 조건이 있는지 확인해야 합니다.' },
+            { title: '4. 부속 · 변형 비용', desc: '롱베일, 볼레로 추가, 유색 2부 드레스 대여가 패키지 포함인지 건당 추가인지 체크하세요.' },
+            { title: '5. 당일 지정 혜택 마감 조건', desc: '첫 방문 당일 계약 시 피팅비 면제나 라인 업그레이드가 걸리는 경우가 많습니다. 마감 시각(예: 당일 오후 6시)과 취소 시 계약금 규정을 꼭 확인하세요.' }
+          ]
+        }
+      ],
+      askTip: '“오늘 입어본 것 중에 추가금 없는 기본 라인과 블랙라벨 차이까지 다 포함해서 총액으로 적어주실 수 있나요?” 한 마디면 비교가 훨씬 쉬워집니다.'
     },
     {
       tag: '체형 보완',
       title: '팔뚝·부유방 커버 넥라인 조합',
       sub: '오프숄더 · 브이넥 · 볼레로 변형',
-      body: '• 팔뚝·부유방 커버: 오프숄더, 캡소매, 또는 시스루 긴팔 볼레로가 자연스럽게 시선을 분산해요.\n• 목·어깨선 살리기: 브이넥·하트 탑·스퀘어넥은 쇄골을 시원하게 드러내 상체가 슬림해 보여요.\n• 촬영 변형 팁: 한 벌에 볼레로·케이프·오버스커트를 2~3가지 얹어볼 수 있는지 상담 때 물어보세요.'
+      art: 'assets/card_slim.png',
+      lead: '단점을 천으로 무작정 덮기보다 시선을 쇄골·목선·허리선으로 분산시키는 넥라인이 훨씬 날씬해 보입니다.',
+      sections: [
+        {
+          heading: '고민 부위별 추천 & 피할 조합',
+          items: [
+            { title: '팔뚝 · 부유방이 신경 쓰일 때', desc: '추천: 팔 가장 굵은 부위 살짝 위로 걸치는 얇은 오프숄더, 사선 드레이프, 캡소매, 시스루 긴팔 볼레로.\n피할 것: 팔 중간에서 딱 끊기는 애매한 반팔 퍼프, 겨드랑이를 파고드는 얇은 끈.' },
+            { title: '목이 짧거나 상체 볼륨이 큰 편', desc: '추천: 쇄골이 시원하게 드러나는 깊은 브이넥, 스퀘어넥, 하트 탑.\n피할 것: 목까지 올라오는 하이넥이나 턱 밑까지 레이스가 꽉 찬 디자인.' },
+            { title: '어깨가 좁거나 일자 쇄골을 원할 때', desc: '추천: 일자 보트넥, 어깨 끝을 감싸는 세미 오프숄더, 스트랩리스 하트 탑.' },
+            { title: '하체 · 골반 커버가 필요할 때', desc: '추천: 허리선부터 자연스럽게 퍼지는 A라인, 허리를 잘록하게 잡아주는 벨라인.' }
+          ]
+        },
+        {
+          heading: '한 벌로 2~3가지 분위기 내는 변형 팁',
+          items: [
+            { title: '볼레로 · 케이프 레이어드', desc: '기본 하트 탑이나 튜브탑 드레스 위에 레이스 볼레로, 비즈 케이프, 오프숄더 밴드를 얹으면 본식과 촬영, 1부와 2부 분위기를 완전히 다르게 연출할 수 있어요.' }
+          ]
+        }
+      ],
+      askTip: '“이 드레스에 얹어볼 수 있는 볼레로나 오프숄더 변형도 같이 피팅해 볼 수 있을까요?”라고 물으면 1벌 값으로 여러 느낌을 확인할 수 있어요.'
     },
     {
       tag: '투어 실전',
       title: '당일 지정 혜택과 도안 기록법',
       sub: '촬영 불가 대응 · 홀딩 번호 남기기',
-      body: '• 당일 지정 마감: 첫 방문 당일 계약 시 피팅비 면제·업그레이드 혜택이 걸린 샵이 많으니 마감 시각을 미리 적어두세요.\n• 도안 기록 순서: ① 라인·소재·탑 먼저 고르기 → ② 비즈·레이스 위치 표시 → ③ 홀딩 번호·추가금·느낌 메모 한 줄.'
+      art: 'assets/card_empire.png',
+      lead: '청담 드레스샵 대부분은 피팅 중 사진 촬영이 금지됩니다. 3~4곳을 돌고 나면 기억이 섞이므로, 샵을 나오자마자 3분 안에 도안과 숫자를 남겨야 합니다.',
+      sections: [
+        {
+          heading: '투어 당일 4단계 실전 루틴',
+          items: [
+            { title: '1. 입장 직후 — 홀 사진 · 예산 먼저 공유', desc: '예식장 홀 조명 사진과 원하는 분위기 레퍼런스 3~5장을 먼저 보여줘야 엉뚱한 드레스 피팅으로 시간을 쓰지 않아요.' },
+            { title: '2. 피팅 중 — 3가지만 기억하기', desc: '① 실루엣·소재, ② 가장 예뻤던 포인트(예: 뒷단추·비즈감), ③ 샵에서 불러주는 드레스 홀딩 번호.' },
+            { title: '3. 퇴실 후 3분 — 드투어에 바로 기록', desc: '카페나 차로 이동하자마자 라인·넥라인·소재를 찍고, 별표(1픽)와 견적·추가금을 바로 적어두세요.' },
+            { title: '4. 마감 전 — 2곳 나란히 비교', desc: '당일 지정 혜택 마감 시각 전에 비교 화면에서 총 견적(기본+추가금)과 1픽 드레스를 나란히 보고 결정합니다.' }
+          ]
+        }
+      ],
+      askTip: '피팅 끝나고 나오면서 실장님께 “아까 두 번째·네 번째 입었던 드레스 코드명(번호)이랑 추가금 메모만 다시 한 번 확인해도 될까요?” 하고 꼭 받아 적으세요.'
     }
   ];
 
   var LINE_GUIDE_ITEMS = [
-    { img: 'assets/card_aline.png', name: 'A라인', desc: '허리에서 아래로 자연스럽게 퍼지는 기본 실루엣. 하체 체형 커버와 어떤 홀에도 무난한 밸런스.' },
-    { img: 'assets/card_bell.png', name: '벨라인', desc: '허리를 잘록하게 잡고 스커트가 풍성하게 퍼지는 라인. 큰 호텔 홀과 긴 버진로드에서 존재감이 커요.' },
-    { img: 'assets/card_mermaid.png', name: '머메이드', desc: '골반·무릎선까지 실루엣을 따라 흐르다 퍼지는 라인. 세미머메이드는 활동성이 좋아 본식에도 인기예요.' },
-    { img: 'assets/card_aline.png', name: '슬림 · 엠파이어', desc: '부드럽게 떨어지는 H라인/하이웨이스트. 가벼운 야외 예식·스몰웨딩·2부 드레스에 잘 어울려요.' }
+    {
+      img: 'assets/card_aline.png',
+      name: 'A라인',
+      tag: '체형 커버 · 올라운더',
+      desc: '허리선에서 아래로 알파벳 A처럼 자연스럽게 퍼지는 가장 기본적인 실루엣이에요.',
+      fit: '하체·골반 커버가 필요하거나 어떤 홀에서도 무난하고 단아한 균형을 원할 때',
+      hall: '채플 · 일반 웨딩홀 · 하우스웨딩 전천후'
+    },
+    {
+      img: 'assets/card_bell.png',
+      name: '벨라인',
+      tag: '웅장함 · 공주 무드',
+      desc: '허리를 잘록하게 잡고 스커트가 종 모양으로 풍성하게 퍼져 시선을 압도하는 라인이에요.',
+      fit: '상체는 슬림하게, 하체는 볼륨 있게 연출해 잘록한 허리를 강조하고 싶을 때',
+      hall: '천고가 높은 호텔 · 넓은 컨벤션 · 긴 버진로드'
+    },
+    {
+      img: 'assets/card_mermaid.png',
+      name: '머메이드',
+      tag: '바디라인 · 우아함',
+      desc: '상체부터 골반·무릎선까지 몸의 곡선을 따라 흐르다 아래에서 드라마틱하게 퍼지는 라인이에요.',
+      fit: '골반·허리 라인을 살려 성숙하고 세련된 무드를 내고 싶을 때',
+      hall: '호텔 · 야외 나이트 웨딩 · 스튜디오 촬영'
+    },
+    {
+      img: 'assets/card_semimermaid.png',
+      name: '세미머메이드',
+      tag: '활동성 · 인기 1순위',
+      desc: '정통 머메이드보다 무릎 위쪽부터 여유 있게 떨어져 걷기 편하면서도 슬림해 보이는 라인이에요.',
+      fit: '머메이드 핏은 원하지만 과한 압박감 없이 편한 걸음을 원할 때',
+      hall: '채플 · 하우스 · 호텔 모두 잘 어울림'
+    },
+    {
+      img: 'assets/card_slim.png',
+      name: '슬림 · H라인',
+      tag: '모던 · 시크',
+      desc: '과한 패티코트 없이 몸을 따라 일자로 떨어지는 단정하고 세련된 실루엣이에요.',
+      fit: '군더더기 없이 깔끔한 무드, 키가 크거나 슬림한 체형을 자연스럽게 살릴 때',
+      hall: '스몰웨딩 · 가든 · 레스토랑 · 2부 드레스'
+    },
+    {
+      img: 'assets/card_empire.png',
+      name: '엠파이어',
+      tag: '로우 웨이스트 · 여신 무드',
+      desc: '가슴 바로 아래 높은 허리선에서 길게 떨어져 다리가 길어 보이고 배 부분 압박이 적어요.',
+      fit: '키가 작아 다리 비율을 길어 보이게 하거나 편안한 착용감을 원할 때',
+      hall: '야외 · 가든 · 제주 스냅 · 하우스웨딩'
+    }
   ];
 
-  function openTipModal(idx) {
-    var item = TIP_ITEMS[idx];
-    if (!item) return;
-    showModal({
-      title: item.title,
-      body: item.body,
-      confirm: '닫기',
-      single: true
-    });
-  }
-
-  function openLineGuide() {
-    var body = LINE_GUIDE_ITEMS.map(function (it) {
-      return '• ' + it.name + ': ' + it.desc;
-    }).join('\n\n') + '\n\n[소재 한눈에 보기]\n• 미카도/실크: 힘 있고 깔끔한 고급 광택\n• 튤·오간자: 가볍고 몽환적인 볼륨\n• 레이스: 클래식하고 입체적인 무드';
-    showModal({
-      title: '드레스 라인 · 소재 도감',
-      body: body,
-      confirm: '기록하러 가기',
-      single: true
-    });
-  }
+  var FABRIC_GUIDE_ITEMS = [
+    { name: '미카도 실크', tag: '힘 있는 광택', desc: '두께감과 탄탄한 힘이 있어 주름이 굵고 고급스럽게 잡혀요. A라인·벨라인의 정갈한 핏을 가장 잘 살립니다.', hall: '밝은 채플 · 클래식 호텔' },
+    { name: '도비 · 새틴 실크', tag: '부드러운 흐름', desc: '바디라인을 따라 매끈하고 유려하게 감기는 얇은 실크예요. 머메이드·슬림 라인에서 은은한 윤기가 살아납니다.', hall: '하우스 · 스튜디오 · 모던 홀' },
+    { name: '튤 (Tulle)', tag: '가벼운 볼륨', desc: '망사 조직이 여러 겹 겹쳐 몽환적이고 여리여리한 볼륨을 만들어요. 움직일 때마다 가볍게 흩날리는 느낌이 큽니다.', hall: '야외 · 채플 · 로맨틱 컨셉' },
+    { name: '오간자 실크', tag: '투명한 결', desc: '비침이 있고 얇으면서도 적당한 힘이 있어 층진 러플이나 드레이프가 풍성하면서도 답답하지 않게 살아나요.', hall: '자연광 채플 · 가든 웨딩' },
+    { name: '비즈 · 입체 레이스', tag: '조명 반사', desc: '진주·크리스탈·플라워 아플리케가 조명을 받아 화사하게 반짝여요. 어두운 홀에서 존재감이 가장 큽니다.', hall: '어두운 호텔 · 컨벤션 홀' }
+  ];
 
   function appTabBar(activeKey) {
     var tabs = [
@@ -835,7 +932,7 @@
       '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">드레스샵 추가</button></div>' +
       '</section>';
 
-    var guideBanner = '<button type="button" class="home-guide-banner" data-act="open-line-guide">' +
+    var guideBanner = '<button type="button" class="home-guide-banner" data-act="go" data-href="#/encyclopedia">' +
       '<div class="home-guide-copy">' +
         '<span class="home-guide-kicker">라인 · 소재 도감</span>' +
         '<strong class="home-guide-title"><span class="home-guide-mark">원하는 실루엣,</span><br>한눈에 비교해요</strong>' +
@@ -852,11 +949,11 @@
     var tipsSection = '<section class="home-sec">' +
       '<div class="home-sec-head">' +
         '<h2 class="home-card-title">2026 피팅 가이드</h2>' +
-        '<button type="button" class="home-card-more" data-act="open-tip" data-tip="0">더보기 ›</button>' +
+        '<button type="button" class="home-card-more" data-act="go" data-href="#/guides">더보기 ›</button>' +
       '</div>' +
       '<div class="tip-slider" id="tip-slider">' +
         TIP_ITEMS.map(function (t, i) {
-          return '<button type="button" class="tip-slide tip-tone-' + (i % 4) + '" data-act="open-tip" data-tip="' + i + '">' +
+          return '<button type="button" class="tip-slide tip-tone-' + (i % 4) + '" data-act="go" data-href="#/guide/' + i + '">' +
             '<div class="tip-slide-copy">' +
               '<span class="tip-tag">' + esc(t.tag) + '</span>' +
               '<strong class="tip-title">' + esc(t.title) + '</strong>' +
@@ -1312,33 +1409,13 @@
     if (!tour || !tour.shops.length) {
       return '<div class="screen screen--flush">' + topbar('드레스샵 비교', '#/tour') +
         '<div class="empty-card" style="margin-top:24px">비교할 드레스샵이 아직 없어요.</div>' +
-        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/tour">드레스샵 추가</button></div></div>';
+        '<div class="stack" style="margin-top:16px"><button class="btn btn-outline" data-act="go" data-href="#/tour">드레스샵 추가</button></div>' +
+        appTabBar('compare') + '</div>';
     }
     var shops = tour.shops;
     var live = true;
-    var pick = pickedShopId(tour);
 
-    var sel = (ui.sel ? [ui.sel] : []).filter(function (id) { return shops.some(function (s) { return s.id === id; }); });
-    if (!sel.length) sel = [shops[0].id];
-    ui.sel = sel[0];
-
-    var picked = shops.filter(function (s) { return sel.indexOf(s.id) >= 0; });
-    if (shops.length > 1 && picked.length === 1) {
-      var lead = picked[0];
-      var others = shops.filter(function (s) { return s.id !== lead.id; });
-      picked = [lead, others[0]];
-    }
-    picked = shops.filter(function (s) { return picked.some(function (x) { return x.id === s.id; }); });
-    if (picked.length > 2) picked = picked.slice(0, 2);
-
-    var pickChips = shops.length > 2
-      ? '<div class="cmp-pickrow">' + shops.map(function (s) {
-          var on = picked.some(function (p) { return p.id === s.id; });
-          return '<button class="chip chip-sm' + (on ? ' is-on' : '') + '" data-act="cmp-pick" data-id="' + s.id + '">' + esc(s.name) + '</button>';
-        }).join('') + '</div>'
-      : '';
-
-    var nearest = live ? nearestDeadline(picked) : null;
+    var nearest = live ? nearestDeadline(shops) : null;
     var banner = nearest
       ? '<button class="cmp-banner" data-act="go" data-href="#/shop/' + nearest.shop.id + '/conditions">' +
           '<span class="cmp-banner-ico">' + SVG.clock + '</span>' +
@@ -1349,58 +1426,197 @@
         '</button>'
       : '';
 
-    function card(shop, idx) {
-      var dress = featuredDress(shop);
+    function vshopCard(shop, idx) {
       var dl = deadlineInfo(shop, live);
-      var isPick = shop.id === pick;
-      var extra = dress && dress.extra != null ? dress.extra : shop.quote.extra;
-      var rest = sortedDresses(shop).filter(function (d) { return !dress || d.id !== dress.id; });
-      var tags = dress
-        ? [dress.neckline, dress.fabric, dress.bolero, dress.condition].filter(Boolean).slice(0, 2)
-        : [];
+      var dresses = sortedDresses(shop);
+      var shopUrl = '#/shop/' + shop.id;
 
-      return '<article class="cmp-card' + (isPick ? ' is-pick' : '') + '" data-card="' + shop.id + '">' +
-        '<div class="cmp-card-top">' +
-          '<span class="idx">' + (idx + 1) + '</span>' +
-          '<span class="cmp-name">' + esc(shop.name) + '</span>' +
-        '</div>' +
-        (dress && dress.line
-          ? '<div class="cmp-art"><img class="cmp-img" src="assets/card_' + dress.line + '.png" alt="' + esc(LINE_LABEL[dress.line]) + ' 도안" decoding="async"></div>'
-          : '<div class="cmp-art cmp-art--empty"><span>기록한 드레스가<br>아직 없어요</span></div>') +
-        '<div class="cmp-dress"><span class="cmp-dress-t">' + (dress ? dressName(dress.number) + (dress.line ? '<span class="dot">·</span>' + LINE_LABEL[dress.line] : '') : '라인 미선택') + '</span>' +
-          (dress && dress.hold ? '<span class="mini-hold">보관 중</span>' : '') + '</div>' +
-        (dress && dress.memo ? '<div class="cmp-memo">“' + esc(dress.memo) + '”</div>' : '<div class="cmp-memo cmp-memo--none">메모 없음</div>') +
-        '<div class="cmp-price">' + won(shop.quote.base) +
-          '<span class="extra">추가금 ' + won(extra) + '</span></div>' +
-        (tags.length ? '<div class="cmp-tags">' + tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('<span class="cmp-sep">·</span>') + '</div>' : '<div class="cmp-tags"></div>') +
-        '<div class="cmp-rows">' +
-          '<div class="cmp-row"><span>혜택 마감</span><span class="val' + (dl.kind === 'passed' ? ' is-warn' : '') + '">' + esc(dl.label) + '</span></div>' +
-          '<div class="cmp-row"><span>영업 종료</span><span class="val">' + esc(closeText(shop)) + '</span></div>' +
-        '</div>' +
-        (rest.length ? '<details class="details"><summary>다른 ' + rest.length + '벌</summary><div class="details-body">' +
-          rest.map(function (d) {
-            return '<div class="r"><strong>' + dressName(d.number) + '</strong> ' + esc(d.line ? LINE_LABEL[d.line] : '라인 미선택') +
-              (d.memo ? '<br>“' + esc(d.memo) + '”' : '') + '</div>';
-          }).join('') + '</div></details>' : '') +
-        '<button class="cmp-pick' + (isPick ? ' is-on' : '') + '" data-act="pick" data-id="' + shop.id + '" aria-pressed="' + isPick + '">' +
-          (isPick ? SVG.starFill : SVG.star) + '<span>1픽</span></button>' +
-        '</article>';
+      var dressStrip = dresses.length
+        ? '<div class="cmp-dress-strip">' +
+            dresses.map(function (d) {
+              var fitUrl = '#/fit/' + shop.id + '/' + d.id;
+              return '<button type="button" class="cmp-dress-tile" data-act="go" data-href="' + fitUrl + '">' +
+                '<div class="cmp-dress-thumb">' +
+                  (d.line
+                    ? '<img src="assets/card_' + d.line + '.png" alt="' + esc(LINE_LABEL[d.line]) + ' 도안" decoding="async">'
+                    : '<span class="cmp-dress-empty">미선택</span>') +
+                  (d.fav ? '<span class="cmp-dress-fav" aria-label="선호">★</span>' : '') +
+                '</div>' +
+                '<div class="cmp-dress-meta">' +
+                  '<strong class="cmp-dress-num">' + dressName(d.number) + '</strong>' +
+                  '<span class="cmp-dress-line">' + esc(d.line ? LINE_LABEL[d.line] : '라인 미선택') + '</span>' +
+                  (d.memo ? '<span class="cmp-dress-memo">' + esc(d.memo) + '</span>' : '') +
+                '</div>' +
+              '</button>';
+            }).join('') +
+          '</div>'
+        : '<button type="button" class="cmp-vshop-empty" data-act="go" data-href="' + shopUrl + '">' +
+            '<span>기록한 드레스가 아직 없어요 · 피팅 기록하기 ›</span>' +
+          '</button>';
+
+      return '<article class="cmp-vshop" data-card="' + shop.id + '">' +
+        '<button type="button" class="cmp-vshop-head" data-act="go" data-href="' + shopUrl + '">' +
+          '<div class="cmp-vshop-title-row">' +
+            '<span class="idx">' + String(idx + 1).padStart(2, '0') + '</span>' +
+            '<span class="cmp-vshop-name">' + esc(shop.name) + '</span>' +
+            '<span class="cmp-vshop-count">' + dresses.length + '벌</span>' +
+            '<span class="cmp-vshop-go">샵 보기 ›</span>' +
+          '</div>' +
+          '<div class="cmp-vshop-facts">' +
+            '<span>기본 ' + won(shop.quote.base) + '</span>' +
+            '<span>추가금 ' + won(shop.quote.extra) + '</span>' +
+            '<span class="' + (dl.kind === 'passed' ? 'is-warn' : '') + '">마감 ' + esc(dl.label) + '</span>' +
+          '</div>' +
+        '</button>' +
+        dressStrip +
+      '</article>';
     }
 
     return '<div class="screen compare compare-screen">' +
       topbar('드레스샵 비교', '#/tour', 'help') +
       banner +
-      pickChips +
-      '<div class="cmp-cards' + (picked.length === 1 ? ' cmp-cards--one' : '') + '">' + picked.map(card).join('') + '</div>' +
-      (shops.length < 2
-        ? '<div class="empty-card" style="margin-top:14px">비교할 드레스샵이 한 곳뿐이에요.</div>' +
-          '<div class="stack" style="margin-top:12px"><button class="btn btn-outline" data-act="go" data-href="#/tour">드레스샵 추가</button></div>'
-        : '') +
+      '<div class="cmp-vlist">' + shops.map(vshopCard).join('') + '</div>' +
       '<div class="cmp-actions">' +
         '<button class="btn btn-primary cmp-save" data-act="save-summary">' + SVG.download + '요약 카드 저장</button>' +
         '<button class="btn btn-outline cmp-copy" data-act="copy-summary">' + SVG.copy + '내용 복사</button>' +
       '</div>' +
+      appTabBar('compare') +
       '</div>';
+  }
+
+  function viewGuides() {
+    var rows = TIP_ITEMS.map(function (t, i) {
+      return '<button type="button" class="guide-list-card" data-act="go" data-href="#/guide/' + i + '">' +
+        '<div class="guide-list-copy">' +
+          '<span class="tip-tag">' + esc(t.tag) + '</span>' +
+          '<strong class="guide-list-title">' + esc(t.title) + '</strong>' +
+          '<span class="guide-list-sub">' + esc(t.sub) + '</span>' +
+        '</div>' +
+        '<div class="guide-list-art"><img src="' + esc(t.art) + '" alt="" decoding="async"></div>' +
+      '</button>';
+    }).join('');
+
+    return '<div class="screen guide-screen">' +
+      '<header class="my-head">' +
+        '<button type="button" class="icon-btn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
+        '<h1 class="my-head-title">2026 피팅 가이드</h1>' +
+      '</header>' +
+      '<p class="guide-page-lead">투어 전부터 당일 피팅·계약 전까지 꼭 챙겨야 할 기준을 모았어요.</p>' +
+      '<div class="guide-list">' + rows + '</div>' +
+      '<div class="guide-footer-cta">' +
+        '<button type="button" class="btn btn-outline" data-act="go" data-href="#/encyclopedia">라인 · 소재 도감 보기</button>' +
+      '</div>' +
+      appTabBar('tour') +
+    '</div>';
+  }
+
+  function viewGuide(idxRaw) {
+    var idx = parseInt(idxRaw, 10);
+    var item = TIP_ITEMS[idx];
+    if (!item) return null;
+
+    var secHtml = item.sections.map(function (sec) {
+      return '<section class="guide-sec">' +
+        '<h2 class="guide-sec-title">' + esc(sec.heading) + '</h2>' +
+        '<div class="guide-sec-list">' +
+          sec.items.map(function (it) {
+            return '<div class="guide-point">' +
+              '<strong class="guide-point-title">' + esc(it.title) + '</strong>' +
+              '<p class="guide-point-desc">' + esc(it.desc).replace(/\n/g, '<br>') + '</p>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+      '</section>';
+    }).join('');
+
+    var others = TIP_ITEMS.map(function (t, i) {
+      if (i === idx) return '';
+      return '<button type="button" class="guide-next-row" data-act="go" data-href="#/guide/' + i + '">' +
+        '<span><span class="guide-next-tag">' + esc(t.tag) + '</span> ' + esc(t.title) + '</span>' +
+        '<span class="chev">›</span>' +
+      '</button>';
+    }).join('');
+
+    return '<div class="screen guide-screen">' +
+      '<header class="my-head">' +
+        '<button type="button" class="icon-btn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
+        '<h1 class="my-head-title">피팅 가이드</h1>' +
+      '</header>' +
+      '<article class="guide-article">' +
+        '<div class="guide-hero">' +
+          '<div class="guide-hero-copy">' +
+            '<span class="tip-tag">' + esc(item.tag) + '</span>' +
+            '<h2 class="guide-hero-title">' + esc(item.title) + '</h2>' +
+            '<p class="guide-hero-sub">' + esc(item.sub) + '</p>' +
+          '</div>' +
+          '<div class="guide-hero-art"><img src="' + esc(item.art) + '" alt="" decoding="async"></div>' +
+        '</div>' +
+        '<p class="guide-lead-box">' + esc(item.lead) + '</p>' +
+        secHtml +
+        '<div class="guide-ask-box">' +
+          '<span class="guide-ask-kicker">상담 때 바로 쓰는 질문</span>' +
+          '<p class="guide-ask-text">' + esc(item.askTip) + '</p>' +
+        '</div>' +
+      '</article>' +
+      '<section class="guide-more-sec">' +
+        '<h3 class="guide-more-title">다른 가이드</h3>' +
+        '<div class="guide-next-list">' + others + '</div>' +
+      '</section>' +
+      '<div class="guide-footer-cta">' +
+        '<button type="button" class="btn btn-primary" data-act="go" data-href="#/tour">내 투어에 기록하기</button>' +
+      '</div>' +
+      appTabBar('tour') +
+    '</div>';
+  }
+
+  function viewEncyclopedia() {
+    var linesHtml = LINE_GUIDE_ITEMS.map(function (it) {
+      return '<article class="ency-card">' +
+        '<div class="ency-art"><img src="' + esc(it.img) + '" alt="' + esc(it.name) + ' 도안" decoding="async"></div>' +
+        '<div class="ency-body">' +
+          '<div class="ency-head">' +
+            '<strong class="ency-name">' + esc(it.name) + '</strong>' +
+            '<span class="ency-tag">' + esc(it.tag) + '</span>' +
+          '</div>' +
+          '<p class="ency-desc">' + esc(it.desc) + '</p>' +
+          '<div class="ency-meta">' +
+            '<div><span>추천 체형</span><strong>' + esc(it.fit) + '</strong></div>' +
+            '<div><span>잘 맞는 홀</span><strong>' + esc(it.hall) + '</strong></div>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+
+    var fabricsHtml = FABRIC_GUIDE_ITEMS.map(function (fb) {
+      return '<article class="ency-fabric-card">' +
+        '<div class="ency-head">' +
+          '<strong class="ency-name">' + esc(fb.name) + '</strong>' +
+          '<span class="ency-tag">' + esc(fb.tag) + '</span>' +
+        '</div>' +
+        '<p class="ency-desc">' + esc(fb.desc) + '</p>' +
+        '<div class="ency-fabric-hall">추천 홀 · ' + esc(fb.hall) + '</div>' +
+      '</article>';
+    }).join('');
+
+    return '<div class="screen guide-screen">' +
+      '<header class="my-head">' +
+        '<button type="button" class="icon-btn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
+        '<h1 class="my-head-title">라인 · 소재 도감</h1>' +
+      '</header>' +
+      '<p class="guide-page-lead">실루엣 6종과 대표 원단 5종의 차이를 한눈에 보고 피팅 기준을 잡아보세요.</p>' +
+      '<section class="guide-sec">' +
+        '<h2 class="guide-sec-title">실루엣 6종</h2>' +
+        '<div class="ency-list">' + linesHtml + '</div>' +
+      '</section>' +
+      '<section class="guide-sec">' +
+        '<h2 class="guide-sec-title">대표 소재 5종</h2>' +
+        '<div class="ency-fabric-list">' + fabricsHtml + '</div>' +
+      '</section>' +
+      '<div class="guide-footer-cta">' +
+        '<button type="button" class="btn btn-primary" data-act="go" data-href="#/tour">내 투어에 기록하기</button>' +
+      '</div>' +
+      appTabBar('tour') +
+    '</div>';
   }
 
   /* ---------------------------------------------------- 전화·카톡용 요약 글 */
@@ -3171,6 +3387,13 @@
       html = viewMy();
     } else if (r.name === 'compare') {
       html = viewCompare();
+    } else if (r.name === 'guides') {
+      html = viewGuides();
+    } else if (r.name === 'guide') {
+      html = viewGuide(r.guideIdx);
+      if (!html) { location.hash = '#/guides'; return; }
+    } else if (r.name === 'encyclopedia') {
+      html = viewEncyclopedia();
     } else {
       html = viewTour();
     }
