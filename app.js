@@ -1,9 +1,6 @@
-/* =========================================================================
-   드투어 DRÉTOUR — 오늘의 드레스 투어 기록 (로컬 우선 프로토타입)
-   - 아이보리 바탕(#FAF9F6), 골드(#D4A72C)는 선택·주버튼에만
-   - 드레스는 실사 사진이 아니라 라인별 스케치 도안 위에 레이스·꽃·베일·펜을 얹는다
-   - 기록은 localStorage에 자동 저장 (기기 저장만, 서버 동기화 없음)
-   ========================================================================= */
+/* 드투어 · 피팅 기록은 기기에 먼저 저장한 뒤 로그인 계정으로 동기화한다. */
+import './v050/bridge.mjs';
+const studio = window.DRETOUR_V050;
 (function () {
   'use strict';
 
@@ -65,7 +62,7 @@
   ];
 
   function toV050Dress(d) {
-    var lineMap = { aline: 'aline', bell: 'ball', mermaid: 'mermaid', semimermaid: 'trumpet', slim: 'slim', empire: 'aline' };
+    var lineMap = { aline: 'aline', bell: 'ball', mermaid: 'mermaid', semimermaid: 'trumpet', slim: 'slim', empire: 'empire' };
     var topMap = {
       '일자 탑': 'straight', '하트 탑': 'sweetheart', '하트넥': 'sweetheart',
       '오프숄더': 'offshoulder', '스퀘어넥': 'square', '브이넥': 'vneck',
@@ -84,26 +81,26 @@
       fabric: fabId,
       volume: d.skirt === '풍성' ? 'full' : d.skirt === '차분' ? 'soft' : 'normal',
       train: d.skirt === '트레인' ? 'long' : 'normal',
-      overskirt: d.overskirt || 'none',
+      overskirt: V050_OVERSKIRTS.find(o => o.id === d.overskirt)?.id || 'none',
       detail: detailId,
+      lacePattern: detailId === 'floral' ? 'largeflower' : (fabId === 'lace' ? 'connected' : 'plain'),
       beadSize: d.beads ? 'fine' : 'normal',
-      position: 'all',
+      position: d.placement || 'all',
+      backline: d.backline || 'natural',
+      closure: d.closure || 'button',
+      strokes: studio.asStrokes(d.actions || d.drawing?.actions),
       veil: d.veil ? 'cathedral' : 'none',
       color: 'white'
     };
   }
 
   var TOOLS = [
-    { key: 'lace', label: '레이스', icon: 'lace' },
-    { key: 'flower', label: '꽃', icon: 'flower' },
-    { key: 'veil', label: '베일', icon: 'veil' },
-    { key: 'pen', label: '펜', icon: 'pen' },
-    { key: 'bead', label: '비즈', icon: 'bead' },
-    { key: 'undo', label: '되돌리기', icon: 'undo' },
-    { key: 'clear', label: '지우기', icon: 'clear' }
+    ['pen', '펜'], ['flower','꽃'], ['bead','비즈'], ['erase','지우개'],
+    ['undo','취소'], ['redo','다시'], ['clear','비우기']
   ];
-
+  var INKS = [['#534e4a','흑연'],['#ae7570','로즈'],['#ac8541','골드'],['#577899','블루']];
   var SVG = {
+    erase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m3 14 11-11 7 7-11 11H8l-5-5zM8 9l7 7m-6 5h12"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>',
     heart: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>',
@@ -198,6 +195,7 @@
     });
   }
   function uid(p) {
+    if (crypto.randomUUID) return (p || 'x') + '_' + crypto.randomUUID();
     return (p || 'x') + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   }
   function nowISO() { return new Date().toISOString(); }
@@ -233,12 +231,15 @@
   /* ---------------------------------------------------------------- storage */
   function newDB() { return { version: 2, tours: [], activeTourId: null }; }
 
+  function validId(id) {
+    return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(id);
+  }
   function normalizeDress(d, i) {
     d = d || {};
     var drawing = d.drawing || {};
     return {
-      id: d.id || uid('d'),
-      number: d.number || i + 1,
+      id: validId(d.id) ? d.id : uid('d'),
+      number: Number.isSafeInteger(d.number) ? d.number : i + 1,
       line: LINE_KEYS.indexOf(d.line) >= 0 ? d.line : null,
       hold: !!d.hold,
       holdReason: typeof d.holdReason === 'string' ? d.holdReason : '',
@@ -254,16 +255,12 @@
       v050Top: d.v050Top || null,
       v050Detail: d.v050Detail || null,
       overskirt: d.overskirt || null,
+      backline: d.backline || null, closure: d.closure || null, placement: d.placement || null,
       extra: d.extra == null ? null : +d.extra,
       memo: typeof d.memo === 'string' ? d.memo : '',
       fav: !!d.fav,
       drawing: {
-        version: 1,
-        actions: Array.isArray(drawing.actions) ? drawing.actions.filter(function (a) {
-          return a && typeof a.tool === 'string' && Array.isArray(a.pts);
-        }).map(function (a) {
-          return { tool: a.tool, pts: a.pts.map(function (p) { return { x: +p.x || 0, y: +p.y || 0 }; }) };
-        }) : []
+        version: 2, actions: studio.normalizeActions(drawing.actions)
       },
       createdAt: d.createdAt || nowISO(),
       updatedAt: d.updatedAt || nowISO()
@@ -276,7 +273,7 @@
     var b = s.benefit || {};
     var c = s.close || {};
     return {
-      id: s.id || uid('s'),
+      id: validId(s.id) ? s.id : uid('s'),
       name: s.name || '이름 없는 드레스샵',
       order: s.order || i + 1,
       addr: typeof s.addr === 'string' ? s.addr : '',
@@ -298,16 +295,17 @@
 
   function loadDB() {
     try {
-      var raw = localStorage.getItem(DB_KEY);
+      var raw = diskValue = localStorage.getItem(DB_KEY);
       if (!raw) return newDB();
       var parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.tours)) return newDB();
+      if (!parsed || !Array.isArray(parsed.tours)) throw new Error('invalid notes');
       parsed.tours = parsed.tours.map(function (t) {
         var pick = t.pick || null;
         /* 이전 버전의 결정 기록은 1픽으로 옮겨 둔다 */
         if (!pick && t.decision && t.decision.type === 'decided' && t.decision.shopId) pick = t.decision.shopId;
         return {
-          id: t.id || uid('t'),
+          _dirty:t._dirty, _base:t._base, _stamp:t._stamp,
+          id: validId(t.id) ? t.id : uid('t'),
           date: t.date || todayISO(),
           status: t.status === 'done' ? 'done' : 'active',
           shops: (Array.isArray(t.shops) ? t.shops : []).map(normalizeShop),
@@ -327,57 +325,273 @@
       }
       return parsed;
     } catch (e) {
+      blocked = true;
       return newDB();
     }
   }
 
-  var db = loadDB();
-  var ui = { tool: 'flower', sel: null, pending: null, sheet: false, shopSheet: false,
+  var db = newDB();
+  var ui = { tool: 'pen', color: INKS[0][0], weight: 1, mirror: false, focus: 'full', sel: null, pending: null, sheet: false, shopSheet: false,
     infoSheet: false, shopEdit: false, fitTab: 'line', fitSide: 'front', drawMode: false,
     sug: [], sugIdx: -1, sugHTML: '', pickedMeta: null, justAddedId: null };
   var activeFit = null;
-  var fitObserver = null;
+  var finishStroke = null;
   var saveTimer = null;
   var lastKey = null;
 
+  const api = window.DRETOUR_SYNC;
+  let account = '', generation = 0, writing = null, retryTimer, retries = 0;
+  let localState = 'saved', syncState = 'guest', conflictId = null;
+  let diskValue = null, blocked = false;
+  const messages = {
+    guest:'이 기기에만 저장', loading:'계정 기록 확인 중', queued:'기기 저장 · 전송 대기',
+    saving:'서버에 저장 중', saved:'계정에 저장됨', offline:'오프라인 · 연결되면 다시 시도',
+    failed:'동기화 실패 · 다시 시도', conflict:'다른 기기에서 수정됨 · 확인 필요'
+  };
+
+  function setSync(state) {
+    syncState = state;
+    document.querySelectorAll('[data-sync]').forEach(el => {
+      el.textContent = messages[state];
+      el.dataset.state = state;
+    });
+    setSaveState(localState);
+  }
+
   function setSaveState(state) {
-    var els = document.querySelectorAll('[data-save-ind]');
-    var text = state === 'saving' ? '저장 중' : state === 'error' ? '저장 실패' : '저장됨';
-    for (var i = 0; i < els.length; i++) {
-      els[i].setAttribute('data-state', state);
-      els[i].textContent = text;
-    }
+    localState = state;
+    var label = state === 'saving' ? '저장 중' : state === 'error' ? '저장 실패' :
+      activeFit && !activeFit.dressId ? (isEmptyDraft(activeFit.data) ? '' : '임시 저장') :
+      account && syncState === 'saved' ? '계정 저장' : '기기 저장';
+    document.querySelectorAll('[data-save-ind]').forEach(el => {
+      el.dataset.state = state;
+      el.textContent = label;
+    });
   }
   function showSaveError(on) {
     var el = document.getElementById('save-error');
-    if (el) el.hidden = !on;
+    el.hidden = !on;
+    el.querySelector('span').textContent = blocked ? '다른 탭에서 변경됐거나 기록을 읽을 수 없어요. 새로고침해 주세요.' :
+      '기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.';
   }
-  function saveNow(skipSync) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
+  function persist() {
     try {
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
-      setSaveState('saved');
-      showSaveError(false);
-      if (!skipSync && window.DRETOUR_SYNC && activeTour()) {
-        window.DRETOUR_SYNC.syncActive(activeTour());
+      if (blocked || localStorage.getItem(DB_KEY) !== diskValue) {
+        blocked = true;
+        throw new Error('local version changed');
       }
+      var data = JSON.stringify(db);
+      localStorage.setItem(DB_KEY, data);
+      diskValue = data;
       return true;
-    } catch (e) {
+    } catch {
       setSaveState('error');
       showSaveError(true);
       return false;
     }
   }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    var t = activeTour();
+    if (account && t) t._dirty = uid('edit');
+    if (!persist()) return false;
+    setSaveState('saved');
+    showSaveError(false);
+    if (account && t) {
+      setSync(conflictId ? 'conflict' : 'queued');
+      queueSync(400);
+    }
+    return true;
+  }
   function scheduleSave() {
     setSaveState('saving');
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveNow, 320);
+    saveTimer = setTimeout(saveNow, 240);
   }
   function flushPendingSave() {
-    if (!saveTimer) return;
-    saveNow();
+    if (saveTimer) saveNow();
   }
+  function queueSync(wait) {
+    clearTimeout(retryTimer);
+    if (account && !conflictId && !blocked) retryTimer = setTimeout(() => synchronize(), wait);
+  }
+
+  // One writer per signed-in account. A newer edit gets its own revision.
+  // Persist the attempt before sending so interrupted responses can be retried.
+  function synchronize(refresh = false) {
+    if (!account || blocked || conflictId) return;
+    if (writing) return writing;
+    const owner = account, gen = generation;
+    const stillHere = () => gen === generation && owner === api.getUser()?.id;
+    const dirty = () => db.tours.find(t=>t._dirty);
+    let sending;
+    writing = (async () => {
+      if (!navigator.onLine) { setSync('offline'); return; }
+      if (refresh) {
+        setSync('loading');
+        const remote = await api.pullAll(owner);
+        if (!stillHere()) return;
+        flushPendingSave();
+        // Never replace an edited draft, an open sheet or a queued snapshot.
+        if (!activeFit && !ui.shopSheet && !ui.infoSheet && localState !== 'error') {
+          for (const t of remote) {
+            const index = db.tours.findIndex(other => other.id === t.id);
+            if (db.tours[index]?._dirty) continue;
+            const copy = {...t, _base:t.updatedAt, shops:t.shops.map(normalizeShop)};
+            if (index < 0) db.tours.push(copy);
+            else db.tours[index] = copy;
+          }
+          if (!activeTour()) db.activeTourId = db.tours[0]?.id || null;
+          if (!persist()) { setSync('failed'); return; }
+          if (!document.getElementById('modal-root').classList.contains('open')) render();
+        }
+      }
+      while (stillHere() && (sending = dirty())) {
+        setSync('saving');
+        const rev = sending._dirty;
+        const base = sending._base || null;
+        sending._stamp ||= new Date(Math.max(Date.now(), (Date.parse(base)||0)+1)).toISOString();
+        if (!persist()) { setSync('failed'); return; }
+        const saved = await api.pushTour(owner, JSON.parse(JSON.stringify(sending)), base, sending._stamp);
+        if (!stillHere()) return;
+        sending._base = saved;
+        delete sending._stamp;
+        if (rev === sending._dirty) delete sending._dirty;
+        if (!persist()) { setSync('failed'); return; }
+      }
+      if (stillHere()) { retries = 0; setSync('saved'); }
+    })().catch(error => {
+      if (!stillHere()) return;
+      if (error.code === 'PT409' && sending) {
+        conflictId = sending.id;
+        setSync('conflict');
+        toast('다른 기기의 기록을 보호했어요. 마이에서 두 버전을 보관할 수 있어요.');
+        return;
+      }
+      setSync(navigator.onLine ? 'failed' : 'offline');
+      if (retries++ < 4 && !blocked) {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(()=>synchronize(true), 2000 * 2**retries);
+      }
+    }).finally(() => {
+      if (gen !== generation) return;
+      writing = null;
+      if (dirty() && syncState === 'saved') queueSync(0);
+    });
+    return writing;
+  }
+
+  function duplicateTour(tour) {
+    const copy = JSON.parse(JSON.stringify(tour));
+    copy.id = uid('t');
+    copy.createdAt = copy.updatedAt = nowISO();
+    delete copy._base; delete copy._stamp; delete copy._dirty;
+    copy.shops.forEach(shop => {
+      const old = shop.id;
+      shop.id = uid('s');
+      if (copy.pick === old) copy.pick = shop.id;
+      shop.dresses.forEach(d => { d.id = uid('d'); });
+    });
+    return copy;
+  }
+
+  async function manualSync() {
+    flushPendingSave();
+    if (conflictId) {
+      const source = db.tours.find(t => t.id === conflictId);
+      const gen = generation;
+      if (!source || !await showModal({title:'두 기록을 모두 보관할까요?',
+        body:'이 기기에서 수정한 내용을 별도 투어에 복사하고 계정의 원본도 다시 불러와요.',
+        confirm:'둘 다 보관'}) || gen !== generation) return;
+      const copy = duplicateTour(source);
+      const before = db;
+      db = {...db, tours:[copy,...db.tours.filter(t=>t!==source)], activeTourId:copy.id};
+      conflictId = null;
+      if (!saveNow()) { db = before; conflictId = source.id; return; }
+      render();
+    }
+    await synchronize(true);
+    if (syncState === 'saved') toast('계정 기록을 확인했어요.');
+  }
+
+  function downloadNotes() {
+    const a = document.createElement('a');
+    const snapshot = {...db, drafts:db.tours.flatMap(t=>t.shops.map(s=>loadDraft(s.id)).filter(Boolean))};
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
+    a.download = 'dretour-'+todayISO()+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  function guestTour() {
+    try {
+      const data = JSON.parse(localStorage.getItem('dretour.v1') || 'null');
+      return data?.tours?.find(t => t.id === data.activeTourId && t.shops?.length);
+    } catch { return null; }
+  }
+  function previousTour() {
+    if (!account) return null;
+    try {
+      const data = JSON.parse(localStorage.getItem('dretour.v1.legacy') || 'null');
+      return data?.tours?.find(t => t.id === data.activeTourId && t.shops?.length &&
+        db.tours.some(known => known.id === t.id && known._base));
+    } catch { return null; }
+  }
+  async function importTour(previous = false) {
+    const source = previous ? previousTour() : guestTour(), gen = generation;
+    if (!account || !source || !await showModal({title:'이 기기의 기록을 복사할까요?',
+      body:previous ? '이전 버전에 남은 피팅 기록을 별도 투어로 복사해요. 지금 기록도 그대로 남아요.' :
+        '게스트로 저장한 드레스샵과 피팅 기록을 현재 계정의 별도 투어에 복사해요. 게스트 원본도 남아요.',
+      confirm:'복사하기'}) || gen !== generation) return;
+    const copy = duplicateTour({...source, shops:source.shops.map(normalizeShop)});
+    const before = db;
+    db = {...db, tours:[copy, ...db.tours], activeTourId:copy.id};
+    if (saveNow()) go('#/tour');
+    else db = before;
+  }
+
+  function sessionChanged(user) {
+    const id = user?.id || '';
+    if (finishStroke) finishStroke();
+    flushPendingSave();
+    clearTimeout(retryTimer);
+    generation++;
+    writing = null;
+    retries = 0;
+    conflictId = null;
+    account = id;
+    activeFit = finishStroke = null;
+    ui.sheet = ui.shopSheet = ui.infoSheet = ui.shopEdit = false;
+    ui.pickedMeta = null;
+    ui.exploreQ = '';
+    const root = document.getElementById('modal-root');
+    root.className = 'modal-root';
+    root.innerHTML = '';
+    DB_KEY = id ? 'dretour.v1.user.'+id : 'dretour.v1';
+    DRAFT_KEY = DB_KEY + '.draft';
+    CHECKLIST_KEY = DB_KEY + '.checklist';
+    blocked = false;
+    diskValue = null;
+    db = loadDB();
+    localState = blocked ? 'error' : 'saved';
+    showSaveError(blocked);
+    let pending = false;
+    try {
+      pending = sessionStorage.getItem('dretour.oauth_pending') === '1';
+      sessionStorage.removeItem('dretour.oauth_pending');
+    } catch {}
+    if (id) setAuth('kakao');
+    else if (getAuth() === 'kakao') setAuth('');
+    if (id && (pending || !location.hash)) history.replaceState(null,'',location.pathname+'#/tour');
+    if (!id && (pending || /access_token=|error=/.test(location.hash))) {
+      history.replaceState(null,'',location.pathname+'#/cover');
+      toast('로그인을 완료하지 못했어요. 다시 시도해 주세요.');
+    }
+    setSync(id ? 'loading' : 'guest');
+    render();
+    if (id) synchronize(true);
+  }
+
   function draftKey(shopId) { return DRAFT_KEY + '.' + shopId; }
   function loadDraft(shopId) {
     if (!shopId) return null;
@@ -394,7 +608,14 @@
     try {
       if (isEmptyDraft(activeFit.data)) localStorage.removeItem(draftKey(activeFit.shopId));
       else localStorage.setItem(draftKey(activeFit.shopId), JSON.stringify({ shopId: activeFit.shopId, data: activeFit.data, savedAt: nowISO() }));
-    } catch (e) { /* 저장 실패는 saveNow 쪽에서 표시 */ }
+      setSaveState('saved');
+      showSaveError(false);
+      return true;
+    } catch {
+      setSaveState('error');
+      showSaveError(true);
+      return false;
+    }
   }
   function clearDraftStorage(shopId) {
     if (!shopId) return;
@@ -431,20 +652,16 @@
     if (d.line) t.push(LINE_LABEL[d.line]);
     [d.fabric, d.neckline, (d.skirt && d.skirt !== '기본' ? d.skirt : null),
       (d.bolero && d.bolero !== '볼레로 없음' ? d.bolero : null),
-      (d.beads ? '잔잔비즈' : null), d.condition].forEach(function (v) { if (v) t.push(v); });
+      (d.beads ? '잔잔비즈' : V050_DETAILS.find(v => v.id === d.v050Detail && v.id !== 'none')?.label),
+      V050_OVERSKIRTS.find(v => v.id === d.overskirt && v.id !== 'none')?.label,
+      (d.veil ? '베일' : null), d.condition].forEach(function (v) { if (v) t.push(v); });
     return t;
   }
   function isEmptyDraft(d) {
-    return !d.line && !String(d.memo || '').trim() && (!d.actions || !d.actions.length) &&
+    return !d.line && !d.v050Top && !d.v050Detail && !d.overskirt && !d.holdReason && !String(d.memo || '').trim() && (!d.actions || !d.actions.length) &&
       !d.fav && !d.hold && !d.neckline && !d.skirt && !d.bolero && !d.fabric && !d.condition &&
       !d.lighting && !d.lace && !d.veil && !d.beads && d.extra == null;
   }
-  function cloneActions(actions) {
-    return (actions || []).map(function (a) {
-      return { tool: a.tool, pts: a.pts.map(function (p) { return { x: +p.x.toFixed(5), y: +p.y.toFixed(5) }; }) };
-    });
-  }
-
   /* -------------------------------------------------------- deadline status */
   function minutesUntil(hhmm) {
     var parts = hhmm.split(':');
@@ -462,7 +679,7 @@
       var hh = Math.floor(m / 60), mm = m % 60;
       return { kind: 'open', label: '오늘 ' + b.deadline, sub: mm ? hh + '시간 ' + mm + '분 남음' : hh + '시간 남음', minutes: m };
     }
-    if (b.deadlineDayOnly) return { kind: 'unknown', label: '미기록', sub: '당일이라고만 들음', minutes: null };
+    if (b.deadlineDayOnly) return { kind: 'unknown', label: '당일 한정', sub: '당일이라고만 들음', minutes: null };
     return { kind: 'unknown', label: '미기록', sub: '', minutes: null };
   }
   function closeText(shop) {
@@ -483,7 +700,7 @@
   /* ---------------------------------------------------------------- router */
   function currentRoute() {
     var h = String(location.hash || '').replace(/^#\/?/, '');
-    var parts = h.split('/').filter(Boolean).map(function (p) { return decodeURIComponent(p); });
+    var parts = h.split('/').filter(Boolean);
     if (parts[0] === 'cover') return { name: 'cover' };
     if (parts[0] === 'tour') return { name: 'tour' };
     if (parts[0] === 'explore') return { name: 'explore' };
@@ -506,7 +723,7 @@
   }
   function back() {
     if (history.length > 1) history.back();
-    else go('#/');
+    else go('#/tour');
   }
 
   /* ------------------------------------------------------- fit draft cycle */
@@ -523,6 +740,7 @@
     if (!f) return null;
     ui.drawMode = false;
     ui.fitSide = 'front';
+    ui.focus = 'full';
     if (route.dressId && route.dressId !== 'new') {
       var dress = null;
       for (var i = 0; i < f.shop.dresses.length; i++) if (f.shop.dresses[i].id === route.dressId) dress = f.shop.dresses[i];
@@ -532,73 +750,40 @@
         dressId: dress.id,
         number: dress.number,
         existing: true,
-        data: {
-          line: dress.line, hold: dress.hold, holdReason: dress.holdReason,
-          neckline: dress.neckline, skirt: dress.skirt, bolero: dress.bolero, fabric: dress.fabric,
-          condition: dress.condition, lighting: dress.lighting,
-          lace: dress.lace, veil: dress.veil, beads: !!dress.beads,
-          v050Top: dress.v050Top || null, v050Detail: dress.v050Detail || null, overskirt: dress.overskirt || null,
-          extra: dress.extra,
-          memo: dress.memo, fav: dress.fav,
-          actions: (dress.drawing.actions || []).map(function (a) {
-            return { tool: a.tool, pts: a.pts.map(function (p) { return { x: p.x, y: p.y }; }) };
-          })
-        }
+        data: { ...blankDraft(), ...dress, actions: studio.normalizeActions(dress.drawing.actions) }
       };
     } else {
-      var stored = loadDraft(f.shop.id);
-      var useStored = stored && stored.data;
+      var data = loadDraft(f.shop.id)?.data || {};
       activeFit = {
-        shopId: f.shop.id,
-        dressId: null,
-        number: nextNumber(f.shop),
-        existing: false,
-        data: useStored
-          ? {
-              line: LINE_KEYS.indexOf(stored.data.line) >= 0 ? stored.data.line : null,
-              hold: !!stored.data.hold,
-              holdReason: stored.data.holdReason || '',
-              neckline: stored.data.neckline || null, skirt: stored.data.skirt || null, bolero: stored.data.bolero || null,
-              fabric: stored.data.fabric || null, condition: stored.data.condition || null,
-              lighting: stored.data.lighting || null,
-              lace: !!stored.data.lace, veil: !!stored.data.veil, beads: !!stored.data.beads,
-              v050Top: stored.data.v050Top || null, v050Detail: stored.data.v050Detail || null, overskirt: stored.data.overskirt || null,
-              extra: stored.data.extra == null ? null : +stored.data.extra,
-              memo: stored.data.memo || '', fav: !!stored.data.fav,
-              actions: Array.isArray(stored.data.actions) ? stored.data.actions : []
-            }
-          : blankDraft()
+        shopId: f.shop.id, dressId: null, number: nextNumber(f.shop), existing: false,
+        data: { ...blankDraft(), ...data, line: LINE_KEYS.includes(data.line) ? data.line : null,
+          actions: studio.normalizeActions(data.actions) }
       };
     }
     ui.fitTab = activeFit.data.line ? 'top' : 'line';
     return activeFit;
   }
+  function dressRecord(fit, previous) {
+    return normalizeDress({
+      ...fit.data, id: previous?.id || uid('d'), number: fit.number,
+      drawing: { actions: fit.data.actions }, createdAt: previous?.createdAt, updatedAt: nowISO()
+    }, fit.number - 1);
+  }
+
   function applyFitToDress(fit) {
-    var f = findShopById(fit.shopId);
-    if (!f) return;
-    var dress = null;
-    for (var i = 0; i < f.shop.dresses.length; i++) if (f.shop.dresses[i].id === fit.dressId) dress = f.shop.dresses[i];
-    if (!dress) return;
-    var d = fit.data;
-    dress.line = d.line; dress.hold = !!d.hold; dress.holdReason = d.holdReason || '';
-    dress.neckline = d.neckline; dress.skirt = d.skirt; dress.bolero = d.bolero; dress.fabric = d.fabric;
-    dress.condition = d.condition; dress.lighting = d.lighting;
-    dress.lace = !!d.lace; dress.veil = !!d.veil; dress.beads = !!d.beads;
-    dress.v050Top = d.v050Top || null; dress.v050Detail = d.v050Detail || null; dress.overskirt = d.overskirt || null;
-    dress.extra = d.extra == null ? null : +d.extra;
-    dress.memo = d.memo; dress.fav = !!d.fav;
-    dress.drawing = { version: 1, actions: cloneActions(d.actions) };
-    dress.updatedAt = nowISO();
+    var item = findShopById(fit.shopId)?.shop.dresses.find(d => d.id === fit.dressId);
+    if (item) Object.assign(item, dressRecord(fit, item));
   }
   function commitFit() {
     if (!activeFit) return true;
+    if (finishStroke) finishStroke();
     var fitShop = activeFit.shopId;
     var f = findShopById(fitShop);
     if (!f) { activeFit = null; clearDraftStorage(fitShop); return true; }
     var empty = isEmptyDraft(activeFit.data);
     var ok = true;
 
-    if (activeFit.dressId) {
+    if (activeFit.dressId && activeFit.changed) {
       var dress = null;
       for (var j = 0; j < f.shop.dresses.length; j++) if (f.shop.dresses[j].id === activeFit.dressId) dress = f.shop.dresses[j];
       if (dress) {
@@ -606,20 +791,8 @@
         touchTour(f.tour);
         ok = saveNow();
       }
-    } else if (!empty) {
-      var d = activeFit.data;
-      var created = {
-        id: uid('d'),
-        number: nextNumber(f.shop),
-        line: d.line, hold: !!d.hold, holdReason: d.holdReason || '',
-        neckline: d.neckline, bolero: d.bolero, fabric: d.fabric,
-        condition: d.condition, lighting: d.lighting,
-        lace: !!d.lace, veil: !!d.veil,
-        extra: d.extra == null ? null : +d.extra,
-        memo: d.memo, fav: !!d.fav,
-        drawing: { version: 1, actions: cloneActions(d.actions) },
-        createdAt: nowISO(), updatedAt: nowISO()
-      };
+    } else if (!activeFit.dressId && !empty) {
+      var created = dressRecord(activeFit);
       f.shop.dresses.push(created);
       touchTour(f.tour);
       ok = saveNow();
@@ -630,26 +803,25 @@
       }
     }
     if (ok) {
+      if (!activeFit.dressId) clearDraftStorage(fitShop);
       activeFit = null;
-      clearDraftStorage(fitShop);
     }
     return ok;
   }
   function flushFit() {
     if (!activeFit) return true;
-    commitFit();
-    return true;
+    return commitFit();
   }
   function snapshotFit() {
     if (!activeFit) return;
     if (activeFit.dressId) {
+      activeFit.changed = true;
       applyFitToDress(activeFit);
       var f = findShopById(activeFit.shopId);
       touchTour(f ? f.tour : null);
       scheduleSave();
     } else {
       saveDraftStorage();
-      setSaveState('saved');
     }
   }
 
@@ -671,7 +843,7 @@
     var count = shop.dresses.length;
     var favs = shop.dresses.filter(function (d) { return d.fav; }).length;
     var quote = shop.quote.base != null ? won(shop.quote.base) : '견적 미기록';
-    var meta = (count ? '드레스 ' + count + '벌' + (favs ? ' · 찜 ' + favs : '') : '기록 전') + ' · ' + quote;
+    var meta = (loadDraft(shop.id) ? '작성 중 · ' : '') + (count ? '드레스 ' + count + '벌' + (favs ? ' · 찜 ' + favs : '') : '기록 전') + ' · ' + quote;
     var no = idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1);
     if (ui.shopEdit) {
       return '<div class="shop-card is-editing">' +
@@ -693,11 +865,16 @@
       '</button>';
   }
 
+  function coverDesign(dress, position, label) {
+    return '<div class="cover-card is-'+position+'"><div class="cover-img-wrap">' +
+      studio.renderDressSVG(toV050Dress(dress), {surfaceStyle:'master'}) +
+      '</div><span>'+label+'</span></div>';
+  }
+
   function viewCover() {
-    var auth = getAuth();
     var sbUser = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getUser() : null;
     var sbProf = window.DRETOUR_SYNC ? window.DRETOUR_SYNC.getProfile() : null;
-    var isSignedIn = !!(sbUser || auth === 'kakao');
+    var isSignedIn = !!sbUser;
     var enterLabel = (sbProf && sbProf.nickname)
       ? (sbProf.nickname + '님의 드레스샵 보기')
       : '내 드레스샵 보기';
@@ -713,9 +890,9 @@
       '</div>' +
       '<div class="cover-visual" aria-hidden="true">' +
         '<div class="cover-trio">' +
-          '<div class="cover-card is-left"><div class="cover-img-wrap"><img src="assets/card_bell.png" alt="" decoding="async"></div><span>BELL</span></div>' +
-          '<div class="cover-card is-center"><div class="cover-img-wrap"><img src="assets/card_aline.png" alt="" decoding="async"></div><span>A-LINE</span></div>' +
-          '<div class="cover-card is-right"><div class="cover-img-wrap"><img src="assets/card_mermaid.png" alt="" decoding="async"></div><span>MERMAID</span></div>' +
+          coverDesign({line:'bell',v050Top:'square',fabric:'미카도',v050Detail:'bow'},'left','BELL') +
+          coverDesign({line:'aline',v050Top:'offshoulder',v050Detail:'floral',placement:'bodice',overskirt:'petals',veil:true},'center','A-LINE') +
+          coverDesign({line:'mermaid',v050Top:'vneck',fabric:'새틴',v050Detail:'pearls'},'right','MERMAID') +
         '</div>' +
       '</div>' +
       '<div class="cover-actions">' +
@@ -725,7 +902,7 @@
           : '<button type="button" class="btn btn-kakao" data-act="auth-kakao">' +
               SVG.kakao + '<span>카카오로 시작하기</span>' +
             '</button>' +
-            '<button type="button" class="btn btn-cover-guest" data-act="auth-guest">로그인 없이 둘러보기</button>') +
+            '<button type="button" class="btn btn-cover-guest" data-act="auth-guest">로그인 없이 이 기기에 기록하기</button>') +
       '</div>' +
     '</div>';
   }
@@ -923,12 +1100,12 @@
 
     var head = '<header class="tourbar">' +
       '<span class="wordmark">DRÉTOUR</span><span class="wordmark-kr">드투어</span>' +
-      '<span class="tourbar-badge">' + (shops.length ? shops.length + '곳 기록 중' : '투어 준비') + '</span>' +
+      '<button class="tourbar-badge" data-act="go" data-href="#/my" data-sync></button>' +
       '</header>';
 
     var hero = '<section class="home-hero">' +
       '<h1 class="home-greet">' + greet + '</h1>' +
-      '<p class="home-sub">입어 본 드레스와 샵 조건을 한곳에 남기세요.</p>' +
+      '<p class="home-sub">입어 본 순서대로 드레스를 기록해요.</p>' +
       '<div class="tour-add"><button class="btn btn-primary" data-act="shop-sheet-open">드레스샵 추가</button></div>' +
       '</section>';
 
@@ -948,7 +1125,7 @@
     var tipArts = ['assets/card_semimermaid.png', 'assets/veil_neutral.png', 'assets/card_slim.png', 'assets/card_empire.png'];
     var tipsSection = '<section class="home-sec">' +
       '<div class="home-sec-head">' +
-        '<h2 class="home-card-title">2026 피팅 가이드</h2>' +
+        '<h2 class="home-card-title">피팅 가이드</h2>' +
         '<button type="button" class="home-card-more" data-act="go" data-href="#/guides">더보기 ›</button>' +
       '</div>' +
       '<div class="tip-slider" id="tip-slider">' +
@@ -993,7 +1170,7 @@
         : '<div class="tour-empty-wrap">' +
             searchInline +
             '<div class="quick-shops">' +
-              '<p class="quick-shops-label">청담 인기 드레스샵 바로 담기</p>' +
+              '<p class="quick-shops-label">드레스샵 바로 담기</p>' +
               '<div class="quick-shops-row">' + quickBtns + '</div>' +
             '</div>' +
           '</div>') +
@@ -1022,8 +1199,8 @@
       '</section>';
 
     return '<div class="screen tour-screen home-screen">' +
-      '<div class="home-top">' + head + hero + guideBanner + '</div>' +
-      '<div class="home-sheet">' + tipsSection + shopsSection + checklistSection + '</div>' +
+      '<div class="home-top">' + head + hero + '</div>' +
+      '<div class="home-sheet">' + shopsSection + guideBanner + tipsSection + checklistSection + '</div>' +
       appTabBar('tour') +
       '</div>';
   }
@@ -1091,7 +1268,6 @@
     var tour = activeTour();
     var shops = tour ? tour.shops : [];
     var dressCount = shops.reduce(function (acc, s) { return acc + (s.dresses ? s.dresses.length : 0); }, 0);
-    var passLabel = (sbProf && sbProf.pass_active) ? '투어 패스' : '무료';
 
     var profileCard = sbUser
       ? '<div class="my-card">' +
@@ -1099,7 +1275,7 @@
             '<div class="my-avatar">' + esc(nick.slice(0, 1)) + '</div>' +
             '<div class="my-prof-info">' +
               '<div class="my-prof-name">' + esc(nick) + '</div>' +
-              '<div class="my-prof-sub">카카오 계정 연결됨</div>' +
+              '<div class="my-prof-sub">카카오 계정 · 임시 기록은 기기에만 저장</div>' +
             '</div>' +
             '<button type="button" class="my-logout" data-act="auth-logout">로그아웃</button>' +
           '</div>' +
@@ -1108,8 +1284,8 @@
           '<div class="my-profile">' +
             '<div class="my-avatar is-guest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></div>' +
             '<div class="my-prof-info">' +
-              '<div class="my-prof-name">로그인이 필요해요</div>' +
-              '<div class="my-prof-sub">로그인하면 투어 기록이 계정에 저장돼요</div>' +
+              '<div class="my-prof-name">게스트로 기록 중</div>' +
+              '<div class="my-prof-sub">이 브라우저의 데이터를 지우면 기록도 사라져요.</div>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="btn btn-kakao my-login-btn" data-act="auth-kakao">' +
@@ -1123,13 +1299,18 @@
         '<h1 class="my-head-title">마이페이지</h1>' +
       '</header>' +
       profileCard +
+      (db.tours.length > 1 ? '<div class="my-menu tour-switch">'+db.tours.map((t,i) =>
+        '<button class="my-row" data-act="switch-tour" data-id="'+t.id+'"><span>'+(t.id===db.activeTourId?'✓ ':'')+esc(t.shops[0]?.name || '빈 투어')+' 외 '+Math.max(0,t.shops.length-1)+'곳</span><span class="my-row-val">투어 '+(i+1)+'</span></button>').join('')+'</div>' : '') +
       '<div class="my-menu">' +
         '<button type="button" class="my-row" data-act="go" data-href="#/tour"><span>내 투어 기록</span><span class="my-row-val">' + shops.length + '곳 · ' + dressCount + '벌 ›</span></button>' +
-        (sbUser ? '<button type="button" class="my-row" data-act="sync-now"><span>데이터 동기화</span><span class="my-row-val">지금 동기화 ›</span></button>' : '') +
+        (sbUser ? '<button type="button" class="my-row" data-act="sync-now"><span>동기화</span><span class="my-row-val" data-sync></span></button>' : '') +
+        (previousTour() ? '<button class="my-row" data-act="import-previous">이전 버전의 투어 복사<span>›</span></button>' : '') +
+        (account && guestTour() ? '<button class="my-row" data-act="import-guest">게스트 기록을 계정으로 복사<span>›</span></button>' : '') +
         '<button type="button" class="my-row" data-act="go" data-href="#/explore"><span>청담 드레스샵 ' + SHOP_DB.length + '곳 둘러보기</span><span class="my-row-val">탐색 ›</span></button>' +
         '<button type="button" class="my-row" data-act="go" data-href="#/compare"><span>내 드레스샵 비교하기</span><span class="my-row-val">비교 ›</span></button>' +
         '<button type="button" class="my-row" data-act="go" data-href="#/cover"><span>서비스 소개 표지</span><span class="my-row-val">보기 ›</span></button>' +
-        '<div class="my-row"><span>버전</span><span class="my-row-val">1.0</span></div>' +
+        '<button class="my-row" data-act="export-notes"><span>기록 백업</span><span class="my-row-val">JSON 저장 ↓</span></button>' +
+        '<button class="my-row" data-act="privacy">기록 저장 및 삭제 안내<span>›</span></button>' +
       '</div>' +
       appTabBar('my') +
     '</div>';
@@ -1141,17 +1322,10 @@
     var shop = f.shop;
     var dl = deadlineInfo(shop, f.tour.status !== 'done');
     var dresses = sortedDresses(shop);
-    var favs = dresses.filter(function (d) { return d.fav; }).length;
-    var v50 = window.DRETOUR_V050 || null;
-
     var rows = dresses.map(function (d) {
       var tags = dressTags(d);
       var sub = tags.length ? tags.join(' · ') : '메모만 남김';
-      var artHtml = d.line
-        ? (v50
-            ? v50.renderDressSVG(toV050Dress(d), { surfaceStyle: 'master', side: 'front', framing: 'figure' })
-            : '<img class="dress-card-img" src="assets/card_' + esc(d.line) + '.png" alt="">')
-        : '<div class="dress-card-empty">메모만 남김</div>';
+      var artHtml = d.line ? previewArt(shop, d) : '<div class="dress-card-empty">메모만 남김</div>';
       return '<button class="dress-card" data-act="go" data-href="#/fit/' + shop.id + '/' + d.id + '">' +
         '<div class="dress-card-art">' +
           artHtml +
@@ -1164,6 +1338,7 @@
         '</div>' +
         '<div class="dress-card-body">' +
           '<div class="dress-card-title">' + dressName(d.number) + '</div>' +
+          (d.extra == null ? '' : '<div class="dress-card-sub">추가 ' + won(d.extra) + '</div>') +
           '<div class="dress-card-sub">' + esc(sub) + '</div>' +
           (d.memo ? '<div class="dress-card-memo">' + esc(d.memo) + '</div>' : '') +
         '</div>' +
@@ -1181,14 +1356,10 @@
       '</button>' +
       (dresses.length ? '<div class="dress-grid">' + rows + '</div>' : '<div class="empty-card" style="margin-bottom:16px">아직 기록한 드레스가 없어요.</div>') +
       '<div class="stack">' +
-        '<button class="btn btn-primary" data-act="new-dress" data-shop="' + shop.id + '">새 드레스</button>' +
+        '<button class="btn btn-primary" data-act="new-dress" data-shop="' + shop.id + '">' + (loadDraft(shop.id) ? '작성 중인 드레스 이어서 기록' : '새 드레스') + '</button>' +
         '<button class="btn btn-quiet" data-act="go" data-href="#/compare">다른 드레스샵과 비교</button>' +
       '</div>' +
       '</div>';
-  }
-
-  function lineIcon(key) {
-    return '<img class="line-chip-img" src="assets/chip_' + key + '.png" alt="" decoding="async" width="30" height="36">';
   }
 
   function viewFit() {
@@ -1197,38 +1368,31 @@
     if (!f) return null;
     var shop = f.shop, d = activeFit.data;
 
-    var v50 = window.DRETOUR_V050 || null;
+    var v50 = studio;
     var activeTab = ui.fitTab || 'line';
     var vDress = toV050Dress(d);
 
-    var tagParts = [];
-    if (d.line) tagParts.push(LINE_LABEL[d.line]);
-    if (d.fabric) tagParts.push(d.fabric);
-    if (d.neckline) tagParts.push(d.neckline);
-    if (d.skirt && d.skirt !== '기본') tagParts.push(d.skirt);
-    if (d.beads) tagParts.push('잔잔비즈');
-    else if (d.lace) tagParts.push('레이스');
-    if (d.veil) tagParts.push('베일');
-
-    var stage = d.line
-      ? '<div id="v050-stage" class="v050-stage">' +
-          (v50 ? v50.renderDressSVG(vDress, { surfaceStyle: 'master', side: ui.fitSide || 'front', framing: 'figure' }) : '') +
-        '</div>' +
-        '<canvas id="ink" class="stage-canvas layer-ink"></canvas>' +
-        '<button class="side-pill" data-act="flip-side">' + (ui.fitSide === 'back' ? '뒷모습 ▾' : '앞모습 ▾') + '</button>' +
-        '<span class="stage-tag stage-tag--right">' + esc(tagParts.join(' · ')) + '</span>'
-      : '<div class="stage-empty">' +
-          '<span class="empty-line"></span>' +
-          '<p>라인을 고르면 도안이 떠요</p>' +
-        '</div>';
+    var side = ui.fitSide;
+    var stage =
+      '<div class="stage-tools">' +
+        '<div class="face-switch">' + [['front','앞면'],['back','뒷면']].map(([key,label]) =>
+          '<button data-act="face" data-id="'+key+'" aria-pressed="'+(key===side)+'">'+label+
+          (d.actions.some(a=>a.side===key) ? '<i></i>' : '')+'</button>').join('') + '</div>' +
+        '<div class="face-switch">' + [['full','전체'],['top','상체'],['skirt','치마']].map(([key,label]) =>
+          '<button data-act="focus" data-id="'+key+'" aria-label="'+label+' 보기" aria-pressed="'+(key===ui.focus)+'">'+label+'</button>').join('') + '</div>' +
+      '</div>' +
+      '<div id="v050-stage" class="v050-stage'+(ui.drawMode ? ' drawing' : '')+(d.line ? '' : ' sample')+'">' +
+        studio.renderDressSVG(vDress, { surfaceStyle: 'master', side, framing: 'figure' }) +
+      '</div>' +
+      '<div class="stage-caption">' +
+        (d.line ? '<span>'+esc(dressTags(d).join(' · '))+'</span>' : '<span>예시 도안 · 아래에서 라인을 골라 주세요</span>') +
+        (d.line ? '<button data-act="export-dress" aria-label="앞뒤 도안 이미지 저장">'+SVG.download+' 도안 저장</button>' : '') +
+      '</div>';
 
     var TABS = [
-      { key: 'fabric', label: '소재' },
-      { key: 'line', label: '라인' },
-      { key: 'top', label: '상의' },
-      { key: 'skirt', label: '치마' },
-      { key: 'detail', label: '장식' },
-      { key: 'etc', label: '기타' }
+      { key: 'line', label: '라인' }, { key: 'top', label: '상의' },
+      { key: 'skirt', label: '치마' }, { key: 'fabric', label: '소재' },
+      { key: 'detail', label: '장식' }, { key: 'etc', label: '메모' }
     ];
     var tabBar = '<div class="v050-tabs">' + TABS.map(function (t) {
       var on = !ui.drawMode && activeTab === t.key;
@@ -1237,30 +1401,36 @@
 
     var panelBody = '';
     if (ui.drawMode) {
-      var toolChips = TOOLS.map(function (t) {
-        var on = (t.key === 'lace' && d.lace) || (t.key === 'veil' && d.veil) || (t.key !== 'lace' && t.key !== 'veil' && ui.tool === t.key && t.key !== 'undo' && t.key !== 'clear');
-        var disabled = (t.key === 'undo' || t.key === 'clear') && !d.actions.length;
-        return '<button class="tool-chip' + (on ? ' is-on' : '') + '" data-act="tool" data-tool="' + t.key + '" aria-pressed="' + on + '"' + (disabled ? ' disabled' : '') + '>' +
-          (t.icon ? '<span class="ti">' + SVG[t.icon] + '</span>' : '') + '<span>' + t.label + '</span></button>';
+      var toolChips = TOOLS.map(function ([key,label]) {
+        var on = key === ui.tool;
+        return '<button class="ink-tool" data-act="tool" data-tool="'+key+'" aria-pressed="'+on+'">' +
+          '<span class="ti">' + (key === 'redo' ? SVG.undo : SVG[key]) + '</span>' + label + '</button>';
       }).join('');
-      panelBody = '<div class="v050-panel v050-panel--draw"><div class="tool-row">' + toolChips + '</div></div>';
+      panelBody = '<div class="v050-panel v050-panel--draw"><div class="ink-tools">' + toolChips + '</div>' +
+        '<div class="ink-settings">' + INKS.map(([value,label]) =>
+          '<button data-act="color" style="--swatch:'+value+'" aria-label="'+label+'" data-id="'+value+'" aria-pressed="'+(value===ui.color)+'"></button>').join('') +
+        '<div class="weights">' + ['작게','보통','크게'].map((label,i)=>
+          '<button data-act="weight" data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+(i===ui.weight)+'" style="--dot:'+(4+i*4)+'px"></button>').join('') +
+        '</div><button data-act="mirror" aria-pressed="'+ui.mirror+'">좌우 대칭</button></div></div>';
     } else if (activeTab === 'fabric') {
       panelBody = '<div class="v050-panel"><div class="v050-grid v050-grid--3">' +
         V050_FABRICS.map(function (fb) {
           var on = (d.fabric === fb.value || d.fabric === fb.label);
           return '<button class="v050-card' + (on ? ' is-on' : '') + '" data-act="v50-fabric" data-value="' + esc(fb.value) + '" aria-pressed="' + on + '">' +
-            '<span class="v050-card-lbl">' + esc(fb.label) + '</span></button>';
+            '<span class="swatch swatch-' + fb.id + '"></span><span class="v050-card-lbl">' + esc(fb.label) + '</span></button>';
         }).join('') + '</div></div>';
     } else if (activeTab === 'line') {
       panelBody = '<div class="v050-panel"><div class="line-row">' +
         LINE_KEYS.map(function (k) {
           var on = d.line === k;
-          var iconHtml = (v50 && k !== 'empire')
-            ? '<span class="v050-line-svg">' + v50.renderLineIcon(k === 'bell' ? 'ball' : k === 'semimermaid' ? 'trumpet' : k) + '</span>'
-            : lineIcon(k);
+          var iconHtml = '<span class="v050-line-svg">' + v50.renderLineIcon(k === 'bell' ? 'ball' : k === 'semimermaid' ? 'trumpet' : k) + '</span>';
           return '<button class="line-chip' + (on ? ' is-on' : '') + '" data-act="line" data-line="' + k + '" aria-pressed="' + on + '">' +
             iconHtml + '<span>' + LINE_LABEL[k] + '</span></button>';
         }).join('') + '</div></div>';
+    } else if (activeTab === 'top' && side === 'back') {
+      panelBody = '<div class="v050-panel">' +
+        optionGroup('등 파임', 'backline', [['natural','기본'],['vback','V백'],['lowback','로우백'],['illusionback','시스루']], d.backline) +
+        optionGroup('여밈', 'closure', [['button','단추'],['corset','코르셋']], d.closure) + '</div>';
     } else if (activeTab === 'top') {
       panelBody = '<div class="v050-panel v050-panel--scroll"><div class="v050-grid v050-grid--3">' +
         V050_TOPS.map(function (tp) {
@@ -1289,37 +1459,35 @@
           return '<button class="sub-chip' + (on ? ' is-on' : '') + '" data-act="v50-detail" data-id="' + dt.id + '" aria-pressed="' + on + '">' + esc(dt.label) + '</button>';
         }).join('') +
         '<button class="sub-chip' + (d.veil ? ' is-on' : '') + '" data-act="tool" data-tool="veil" aria-pressed="' + (!!d.veil) + '">베일</button>' +
-        '</div></div>';
+        '</div>' + (['floral','beads','pearls'].includes(vDress.detail) ? optionGroup('위치','placement',[['all','전체'],['bodice','상의'],['skirt','치마'],['hem','밑단']],d.placement) : '') + '</div>';
     } else if (activeTab === 'etc') {
-      panelBody = '<div class="v050-panel"><div class="quick-bar">' +
-        '<span class="qb-icon">' + SVG.memo + '</span>' +
-        '<input id="memo" class="qb-input" type="text" placeholder="빠른 메모" value="' + esc(d.memo) + '" autocomplete="off">' +
-        '<span class="qb-div"></span>' +
-        '<span class="qb-icon">' + SVG.won + '</span>' +
-        '<input id="extra" class="qb-extra" type="text" inputmode="numeric" placeholder="추가금" value="' + (d.extra == null ? '' : d.extra.toLocaleString('ko-KR')) + '">' +
-        '<button class="qb-detail" data-act="sheet-open">상세</button>' +
-      '</div></div>';
+      panelBody = '<div class="v050-panel note-panel">' +
+        '<input id="memo" class="input" type="text" aria-label="피팅 메모" placeholder="착용감, 마음에 들었던 점" value="'+esc(d.memo)+'" autocomplete="off">' +
+        '<div><label>추가금 <input id="extra" type="text" maxlength="11" inputmode="numeric" placeholder="미기록" value="'+(d.extra == null ? '' : d.extra.toLocaleString('ko-KR'))+'">원</label>' +
+        '<button class="qb-detail" data-act="sheet-open">상세 기록 ›</button></div></div>';
     }
 
     var bottomActions = '<div class="v050-actions">' +
       '<button class="v050-btn-draw' + (ui.drawMode ? ' is-on' : '') + '" data-act="toggle-draw">' +
         '<span class="ti">' + SVG.pen + '</span><span>' + (ui.drawMode ? '완료' : '그리기') + '</span>' +
       '</button>' +
-      '<button class="v050-btn-next" data-act="save-dress">저장</button>' +
+      '<button class="v050-btn-next" data-act="save-dress">기록 저장</button>' +
     '</div>';
 
     return '<div class="fit-screen">' +
       '<header class="fit-top">' +
         '<button class="icon-btn" data-act="go" data-href="#/shop/' + shop.id + '" aria-label="뒤로">' + SVG.back + '</button>' +
-        '<div class="fit-title">' + esc(shop.name) + '<span class="dot">·</span>' + dressName(activeFit.number) + '</div>' +
+        '<div class="fit-title"><span>' + esc(shop.name) + '</span><strong>' + dressName(activeFit.number) + '</strong></div>' +
+        '<span class="fit-status" data-save-ind role="status"></span>' +
         '<button class="hold-pill' + (d.hold ? ' is-on' : '') + '" data-act="hold" aria-pressed="' + (!!d.hold) + '">' + (d.hold ? '보관 중' : '보관') + '</button>' +
         '<button class="heart-btn' + (d.fav ? ' is-on' : '') + '" data-act="fav" aria-label="찜" aria-pressed="' + (!!d.fav) + '">' + (d.fav ? SVG.heartFill : SVG.heart) + '</button>' +
       '</header>' +
       '<div class="stage stage--v050">' + stage + '</div>' +
       '<div class="v050-dock">' +
-        tabBar +
+        (ui.drawMode ? '' : tabBar) +
         panelBody +
         bottomActions +
+        (activeFit.dressId && activeTab === 'etc' && !ui.drawMode ? '<button class="delete-fit" data-act="delete-fit">이 기록 삭제</button>' : '') +
       '</div>' +
       '</div>';
   }
@@ -1438,13 +1606,14 @@
               return '<button type="button" class="cmp-dress-tile" data-act="go" data-href="' + fitUrl + '">' +
                 '<div class="cmp-dress-thumb">' +
                   (d.line
-                    ? '<img src="assets/card_' + d.line + '.png" alt="' + esc(LINE_LABEL[d.line]) + ' 도안" decoding="async">'
+                    ? previewArt(shop, d)
                     : '<span class="cmp-dress-empty">미선택</span>') +
                   (d.fav ? '<span class="cmp-dress-fav" aria-label="선호">★</span>' : '') +
                 '</div>' +
                 '<div class="cmp-dress-meta">' +
                   '<strong class="cmp-dress-num">' + dressName(d.number) + '</strong>' +
                   '<span class="cmp-dress-line">' + esc(d.line ? LINE_LABEL[d.line] : '라인 미선택') + '</span>' +
+                  (d.extra == null ? '' : '<span class="cmp-dress-line">추가 ' + won(d.extra) + '</span>') +
                   (d.memo ? '<span class="cmp-dress-memo">' + esc(d.memo) + '</span>' : '') +
                 '</div>' +
               '</button>';
@@ -1464,10 +1633,12 @@
           '</div>' +
           '<div class="cmp-vshop-facts">' +
             '<span>기본 ' + won(shop.quote.base) + '</span>' +
-            '<span>추가금 ' + won(shop.quote.extra) + '</span>' +
+            (shop.quote.extra == null ? '' : '<span>샵 추가금 ' + won(shop.quote.extra) + '</span>') +
+            (shop.benefit.text ? '<span>혜택 ' + esc(shop.benefit.text) + '</span>' : '') +
             '<span class="' + (dl.kind === 'passed' ? 'is-warn' : '') + '">마감 ' + esc(dl.label) + '</span>' +
           '</div>' +
         '</button>' +
+        '<button class="pick-toggle' + (tour.pick === shop.id ? ' is-on' : '') + '" data-act="pick" data-id="' + shop.id + '" aria-pressed="' + (tour.pick === shop.id) + '">' + (tour.pick === shop.id ? '★ 1픽' : '☆ 1픽으로 선택') + '</button>' +
         dressStrip +
       '</article>';
     }
@@ -1499,7 +1670,7 @@
     return '<div class="screen guide-screen">' +
       '<header class="my-head">' +
         '<button type="button" class="icon-btn" data-act="back" aria-label="뒤로">' + SVG.back + '</button>' +
-        '<h1 class="my-head-title">2026 피팅 가이드</h1>' +
+        '<h1 class="my-head-title">피팅 가이드</h1>' +
       '</header>' +
       '<p class="guide-page-lead">투어 전부터 당일 피팅·계약 전까지 꼭 챙겨야 할 기준을 모았어요.</p>' +
       '<div class="guide-list">' + rows + '</div>' +
@@ -1646,7 +1817,7 @@
   }
 
   /* ------------------------------------------- 요약 카드 PNG (저장용) */
-  function buildSummaryCanvas(tour, shops) {
+  function buildSummaryCanvas(tour, shops, images) {
     var W = 900, H = 1064, dpr = 2;
     var c = document.createElement('canvas');
     c.width = W * dpr;
@@ -1717,19 +1888,11 @@
       ctx.fillText(s.name, x + 24, y + 46);
 
       /* 도안 */
-      var im = d && d.line ? sketchImg[d.line] : null;
+      var im = images[i];
       var ax = x + 24, ay = y + 70, aw = colW - 48, ah = 320;
       if (im) {
-        var bx = sketchMeta && sketchMeta[d.line] && sketchMeta[d.line].box;
-        var sx = 0, sy = 0, sw = SKETCH_W, sh = SKETCH_H;
-        if (bx) { sx = bx[0] * SKETCH_W; sy = bx[1] * SKETCH_H; sw = bx[2] * SKETCH_W; sh = bx[3] * SKETCH_H; }
-        var k = Math.min(aw / sw, ah / sh);
-        var dx = ax + (aw - sw * k) / 2, dy = ay + (ah - sh * k) / 2, dw2 = sw * k, dh2 = sh * k;
-        ctx.drawImage(im, sx, sy, sw, sh, dx, dy, dw2, dh2);
-        ctx.save();
-        ctx.globalAlpha = 0.3;
-        ctx.drawImage(im, sx, sy, sw, sh, dx, dy, dw2, dh2);
-        ctx.restore();
+        var width = ah * 360 / 500;
+        ctx.drawImage(im, ax + (aw - width) / 2, ay, width, ah);
       } else {
         ctx.fillStyle = '#b4b4b8';
         ctx.font = '400 15px ' + FONT;
@@ -1809,1261 +1972,107 @@
   }
 
   /* --------------------------------------------------------------- canvases */
-  function sizeCanvas(cv, w, h) {
-    var dpr = Math.min(window.devicePixelRatio || 1, 3);
-    cv.width = Math.max(1, Math.round(w * dpr));
-    cv.height = Math.max(1, Math.round(h * dpr));
-    cv.style.width = w + 'px';
-    cv.style.height = h + 'px';
-    var ctx = cv.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return ctx;
-  }
-
-  /* ------------------------------------------------------- sketch assets */
-  var SKETCH_W = 800, SKETCH_H = 1100;
-  var sketchImg = {};        /* line -> Image (로드된 것만) */
-  var chipImg = {};          /* line -> 작은 칩용 도안 (선을 진하게) */
-  var sketchMeta = null;     /* assets/sketch_meta.json — 밑단·넥라인 윤곽 */
-  var veilImg = null;
-
-  function loadSketchAssets() {
-    LINE_KEYS.forEach(function (k) {
-      if (!sketchImg[k]) {
-        var im = new Image();
-        im.decoding = 'async';
-        im.onload = function () { sketchImg[k] = im; delete dressMaps[k]; repaintSketches(); };
-        im.src = 'assets/sketch_' + k + '.png';
-      }
-      if (!chipImg[k]) {
-        var chip = new Image();
-        chip.decoding = 'async';
-        chip.onload = function () { chipImg[k] = chip; paintThumbs(); };
-        chip.src = 'assets/chip_' + k + '.png';
-      }
-    });
-    var veil = new Image();
-    veil.onload = function () { veilImg = veil; repaintSketches(); };
-    veil.src = 'assets/veil_neutral.png';
-    fetch('assets/sketch_meta.json')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) { if (m) { sketchMeta = m; repaintSketches(); } })
-      .catch(function () {});
-  }
-
-  /* 800x1100 스케치에서 드레스 부분을 캔버스에 앉힌다 */
-  function frameOf(line, w, h, opts) {
-    var pad = opts && opts.thumb ? 0.06 : 0.05;
-    var box = (sketchMeta && sketchMeta[line] && sketchMeta[line].box) || [0, 0, 1, 1];
-    var bw = box[2] * SKETCH_W, bh = box[3] * SKETCH_H;
-    var s = Math.min((w * (1 - pad)) / bw, (h * (1 - pad)) / bh);
-    return {
-      s: s,
-      ox: (w - bw * s) / 2 - box[0] * SKETCH_W * s,
-      oy: (h - bh * s) / 2 - box[1] * SKETCH_H * s
-    };
-  }
-
-  function drawSketch(ctx, w, h, line, opts) {
-    var im = sketchImg[line];
-    if (!im) return null;
-    var t = frameOf(line, w, h, opts);
-    ctx.drawImage(im, t.ox, t.oy, SKETCH_W * t.s, SKETCH_H * t.s);
-    if (opts && opts.boost) {
-      ctx.save();
-      ctx.globalAlpha = 0.45;
-      ctx.drawImage(im, t.ox, t.oy, SKETCH_W * t.s, SKETCH_H * t.s);
-      ctx.restore();
-    }
-    return t;
-  }
-
-  /* 작은 썸네일 — 종이 여백을 잘라 드레스만 크게 */
-  function drawSketchThumb(ctx, w, h, line) {
-    var chip = chipImg[line];
-    if (chip) {
-      var k = Math.min(w * 0.94 / chip.naturalWidth, h * 0.94 / chip.naturalHeight);
-      ctx.drawImage(chip, (w - chip.naturalWidth * k) / 2, (h - chip.naturalHeight * k) / 2,
-        chip.naturalWidth * k, chip.naturalHeight * k);
-      return;
-    }
-    var im = sketchImg[line];
-    if (!im) return;
-    var box = sketchMeta && sketchMeta[line] && sketchMeta[line].box;
-    if (box) {
-      var sx = box[0] * SKETCH_W, sy = box[1] * SKETCH_H;
-      var sw = box[2] * SKETCH_W, sh = box[3] * SKETCH_H;
-      var s = Math.min(w * 0.94 / sw, h * 0.94 / sh);
-      ctx.drawImage(im, sx, sy, sw, sh, (w - sw * s) / 2, (h - sh * s) / 2, sw * s, sh * s);
-    } else {
-      var t = frameOf(line, w, h, { thumb: true });
-      ctx.drawImage(im, t.ox, t.oy, SKETCH_W * t.s, SKETCH_H * t.s);
-    }
-  }
-
-  /* ------------------------------------------------- 2.5D 도안 곡률 맵 */
-  /* 스케치를 작은 오프스크린 캔버스(120x160)에 한 번 그려 두고, 행마다 드레스
-     실루엣의 좌·우 경계와 주름 음영(알파 밀도)을 읽어 캐시한다.
-     좌표는 800x1100 도안 안의 0~1 정규 좌표. */
-  var MAP_W = 120, MAP_H = 160;
-  var dressMaps = {};        /* line -> { left, right, center, half, shade, top, bottom } */
-
-  function isNum(v) { return v === v; }
-
-  function hash01(x, y) {
-    var v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return v - Math.floor(v);
-  }
-
-  /* 알파 맵을 가로·세로로 번지게 해 '주름 골짜기(진한 곳)' 값을 만든다 */
-  function boxBlur(src, w, h, rad) {
-    var tmp = new Float32Array(w * h), out = new Float32Array(w * h);
-    var x, y, i, sum, n, k;
-    for (y = 0; y < h; y++) {
-      for (x = 0; x < w; x++) {
-        sum = 0; n = 0;
-        for (i = -rad; i <= rad; i++) {
-          k = x + i;
-          if (k < 0 || k >= w) continue;
-          sum += src[y * w + k]; n++;
-        }
-        tmp[y * w + x] = n ? sum / n : 0;
-      }
-    }
-    for (y = 0; y < h; y++) {
-      for (x = 0; x < w; x++) {
-        sum = 0; n = 0;
-        for (i = -rad; i <= rad; i++) {
-          k = y + i;
-          if (k < 0 || k >= h) continue;
-          sum += tmp[k * w + x]; n++;
-        }
-        out[y * w + x] = n ? sum / n : 0;
-      }
-    }
-    return out;
-  }
-
-  function fillEdgeRows(arr, bad) {
-    for (var k = 0; k < bad.length; k++) {
-      var y = bad[k], up = -1, dn = -1, j;
-      for (j = y - 1; j >= 0; j--) if (isNum(arr[j])) { up = j; break; }
-      for (j = y + 1; j < MAP_H; j++) if (isNum(arr[j])) { dn = j; break; }
-      if (up >= 0 && dn >= 0 && dn > up) arr[y] = (arr[up] * (dn - y) + arr[dn] * (y - up)) / (dn - up);
-      else if (up >= 0) arr[y] = arr[up];
-      else if (dn >= 0) arr[y] = arr[dn];
-    }
-  }
-
-  function smoothEdge(arr) {
-    var copy = new Float32Array(MAP_H), y;
-    for (y = 0; y < MAP_H; y++) {
-      var a = arr[y > 0 ? y - 1 : y], b = arr[y], c = arr[y < MAP_H - 1 ? y + 1 : y];
-      copy[y] = (isNum(a) && isNum(b) && isNum(c)) ? a * 0.22 + b * 0.56 + c * 0.22 : b;
-    }
-    for (y = 0; y < MAP_H; y++) arr[y] = copy[y];
-  }
-
-  function buildDressMap(line) {
-    var im = sketchImg[line];
-    if (!im) return null;
-    var cv = document.createElement('canvas');
-    cv.width = MAP_W;
-    cv.height = MAP_H;
-    var g = cv.getContext('2d');
-    var data = null;
-    try {
-      g.drawImage(im, 0, 0, MAP_W, MAP_H);
-      data = g.getImageData(0, 0, MAP_W, MAP_H).data;
-    } catch (e) {
-      return null;
-    }
-    var ink = new Float32Array(MAP_W * MAP_H);
-    var x, y, i;
-    for (y = 0; y < MAP_H; y++) {
-      for (x = 0; x < MAP_W; x++) {
-        i = y * MAP_W + x;
-        ink[i] = data[i * 4 + 3] / 255;
-      }
-    }
-    /* 행마다 실루엣 좌·우 경계 (연한 해칭 점은 무시) */
-    var left = new Float32Array(MAP_H), right = new Float32Array(MAP_H), bad = [];
-    for (y = 0; y < MAP_H; y++) {
-      var l = -1, r = -1, sum = 0, a;
-      for (x = 0; x < MAP_W; x++) {
-        a = ink[y * MAP_W + x];
-        sum += a;
-        if (a > 0.17) { if (l < 0) l = x; r = x; }
-      }
-      if (sum < 0.6 || l < 0 || r - l < 6) {
-        left[y] = NaN; right[y] = NaN; bad.push(y);
-      } else {
-        left[y] = l; right[y] = r;
-      }
-    }
-    fillEdgeRows(left, bad);
-    fillEdgeRows(right, bad);
-    smoothEdge(left);
-    smoothEdge(right);
-    var center = new Float32Array(MAP_H), half = new Float32Array(MAP_H);
-    var top = -1, bottom = -1;
-    for (y = 0; y < MAP_H; y++) {
-      if (!isNum(left[y])) continue;
-      if (top < 0) top = y;
-      bottom = y;
-      center[y] = (left[y] + right[y]) / 2 / (MAP_W - 1);
-      half[y] = Math.max(2, (right[y] - left[y]) / 2) / (MAP_W - 1);
-    }
-    if (top < 0) return null;
-    /* 주름 음영 — 알파를 크게 번지게 한 값. 진한 곳이 골짜기 */
-    var shade = boxBlur(ink, MAP_W, MAP_H, 3);
-    var max = 0;
-    for (i = 0; i < shade.length; i++) if (shade[i] > max) max = shade[i];
-    if (max > 0) for (i = 0; i < shade.length; i++) shade[i] = Math.min(1, shade[i] / max * 1.35);
-    return { center: center, half: half, shade: shade, top: top, bottom: bottom };
-  }
-
-  function mapSample(map, u, v) {
-    var fy = v * (MAP_H - 1);
-    if (fy < map.top) fy = map.top;
-    if (fy > map.bottom) fy = map.bottom;
-    var y0 = Math.floor(fy), y1 = y0 < MAP_H - 1 ? y0 + 1 : y0, ty = fy - y0;
-    var c0 = map.center[y0], c1 = map.center[y1];
-    var h0 = map.half[y0], h1 = map.half[y1];
-    if (!isNum(c0)) c0 = isNum(c1) ? c1 : 0.5;
-    if (!isNum(c1)) c1 = c0;
-    if (!isNum(h0)) h0 = isNum(h1) ? h1 : 0.12;
-    if (!isNum(h1)) h1 = h0;
-    var cx = Math.round(u * (MAP_W - 1));
-    if (cx < 0) cx = 0; else if (cx > MAP_W - 1) cx = MAP_W - 1;
-    var cy = Math.round(fy);
-    return {
-      center: c0 + (c1 - c0) * ty,
-      half: h0 + (h1 - h0) * ty,
-      shade: map.shade[cy * MAP_W + cx]
-    };
-  }
-
-  /* 화면(w,h)에 놓인 도안의 곡률 정보 — 도안이 아직 없으면 null */
-  function warpFor(line, w, h, opts) {
-    if (!line) return null;
-    var map = dressMaps[line];
-    if (!map) {
-      if (!sketchImg[line]) return null;
-      map = buildDressMap(line);
-      if (!map) return null;
-      dressMaps[line] = map;
-    }
-    var t = frameOf(line, w, h, opts);
-    if (!t || !t.s) return null;
-    return { map: map, t: t, w: w, h: h };
-  }
-
-  /* 원통 곡률 + 주름 음영 보정 — 양옆으로 갈수록 y가 완만히 아래로 휜다 */
-  function warpPoint(wp, nx, ny) {
-    var px = nx * wp.w, py = ny * wp.h;
-    var t = wp.t;
-    var u = (px - t.ox) / (SKETCH_W * t.s);
-    var v = (py - t.oy) / (SKETCH_H * t.s);
-    if (v < -0.02 || v > 1.02 || u < -0.02 || u > 1.02) {
-      return { x: px, y: py, xr: 0, shade: 0, halfPx: 0 };
-    }
-    /* 드레스 위·아래 빈 곳에 그은 선은 휘지 않게 */
-    var vt = wp.map.top / (MAP_H - 1), vb = wp.map.bottom / (MAP_H - 1);
-    if (v < vt - 0.015 || v > vb + 0.02) {
-      return { x: px, y: py, xr: 0, shade: 0, halfPx: 0 };
-    }
-    var s = mapSample(wp.map, u, v);
-    var hw = Math.max(0.03, s.half);
-    var xr = (u - s.center) / hw;
-    if (xr > 1.2) xr = 1.2; else if (xr < -1.2) xr = -1.2;
-    var ax = Math.abs(xr);
-    var halfPx = hw * SKETCH_W * t.s;
-    var sag = halfPx * 0.094 * Math.pow(ax > 1 ? 1 : ax, 1.65);
-    if (ax > 1) sag *= Math.max(0, 1 - (ax - 1) * 2.4);
-    /* 주름 골짜기에서 미세하게 굴곡 */
-    var wrinkle = (s.shade - 0.33) * Math.min(2.6, 0.9 + halfPx * 0.028);
-    if (wrinkle > 2.4) wrinkle = 2.4; else if (wrinkle < -2.4) wrinkle = -2.4;
-    return { x: px, y: py + sag + wrinkle, xr: xr, shade: s.shade, halfPx: halfPx };
-  }
-
-  /* 베일 — 도안 뒤에 깔리는 반투명 튈 */
-  function paintVeil(ctx, w, h, line, opts) {
-    if (!veilImg) return;
-    var frame = frameOf(line, w, h, opts);
-    var box = (sketchMeta && sketchMeta[line] && sketchMeta[line].box) || [0, 0, 1, 1];
-    var dw = SKETCH_W * frame.s, dh = SKETCH_H * frame.s;
-    var x0 = frame.ox + box[0] * dw, y0 = frame.oy + box[1] * dh;
-    var vw = box[2] * dw, vh = box[3] * dh;
-    ctx.save();
-    /* 한 겹은 살짝 비껴 겹쳐 튈이 두 겹인 느낌 */
-    ctx.globalAlpha = 0.30;
-    ctx.drawImage(veilImg, x0 - vw * 0.03, y0 - vh * 0.02, vw * 1.06, vh * 1.04);
-    ctx.globalAlpha = 0.14;
-    ctx.drawImage(veilImg, x0 + vw * 0.02, y0 + vh * 0.005, vw * 0.98, vh * 1.02);
-    ctx.globalAlpha = 1;
-    /* 어깨에서 흘러내리는 튈 주름 2~3가닥 */
-    var meta = sketchMeta && sketchMeta[line];
-    if (meta && meta.neck && meta.neck.length >= 4) {
-      var nk = meta.neck;
-      var vx = function (p) { return frame.ox + p[0] * SKETCH_W * frame.s; };
-      var vy = function (p) { return frame.oy + p[1] * SKETCH_H * frame.s; };
-      var sx = vx(nk[0]), sy = vy(nk[0]);
-      var ex = vx(nk[nk.length - 1]), ey = vy(nk[nk.length - 1]);
-      var reach = vh * 0.4;
-      var folds = [
-        { x: sx, y: sy, dx: -vw * 0.15, dy: reach },
-        { x: ex, y: ey, dx: vw * 0.16, dy: reach * 0.86 },
-        { x: (sx + ex) / 2, y: sy, dx: vw * 0.035, dy: reach * 0.52 }
-      ];
-      ctx.strokeStyle = 'rgba(116,116,122,0.15)';
-      ctx.lineWidth = Math.max(0.6, w * 0.0021);
-      ctx.lineCap = 'round';
-      for (var i = 0; i < folds.length; i++) {
-        var f = folds[i];
-        ctx.beginPath();
-        ctx.moveTo(f.x, f.y);
-        ctx.bezierCurveTo(f.x + f.dx * 0.3, f.y + f.dy * 0.34,
-          f.x + f.dx * 0.72, f.y + f.dy * 0.68, f.x + f.dx, f.y + f.dy);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  /* 레이스 — 밑단·넥라인 윤곽을 따라 이중 스캘럽과 보태니컬 자수 */
-  function paintLace(ctx, w, h, line, opts) {
-    var meta = sketchMeta && sketchMeta[line];
-    if (!meta || !meta.hem || meta.hem.length < 2) return;
-    var frame = frameOf(line, w, h, opts);
-    function PX(p) { return frame.ox + p[0] * SKETCH_W * frame.s; }
-    function PY(p) { return frame.oy + p[1] * SKETCH_H * frame.s; }
-    var base = Math.max(1.5, w * 0.006);
-    var lw = Math.max(0.55, w * 0.0014);
-
-    function poly(list) {
-      var out = [], i;
-      for (i = 0; i < list.length; i++) out.push({ x: PX(list[i]), y: PY(list[i]) });
-      return out;
-    }
-
-    /* 스캘럽·피코·잎맥을 한 줄로 놓고, 자수 위치를 돌려준다 */
-    function run(pts, rr, weight) {
-      if (!pts || pts.length < 2) return null;
-      var i, cx = 0, cy = 0, A, B, dx, dy, d, tx, ty, nx, ny;
-      for (i = 0; i < pts.length; i++) { cx += pts[i].x; cy += pts[i].y; }
-      cx /= pts.length; cy /= pts.length;
-      var marks = [];
-      var step = rr * 1.5, acc = 0, next = step * 0.5;
-      for (i = 1; i < pts.length; i++) {
-        A = pts[i - 1]; B = pts[i];
-        dx = B.x - A.x; dy = B.y - A.y;
-        d = Math.hypot(dx, dy);
-        if (!d) continue;
-        tx = dx / d; ty = dy / d;
-        nx = -ty; ny = tx;
-        if (nx * (cx - A.x) + ny * (cy - A.y) < 0) { nx = -nx; ny = -ny; }
-        var guard = 0;
-        while (next <= acc + d && guard++ < 200) {
-          var k = (next - acc) / d;
-          marks.push({ x: A.x + dx * k, y: A.y + dy * k, tx: tx, ty: ty, nx: nx, ny: ny });
-          next += step;
-        }
-        acc += d;
-      }
-      if (!marks.length) return null;
-      function at(m, f, g) {
-        return { x: m.x + m.tx * f * rr + m.nx * g * rr, y: m.y + m.ty * f * rr + m.ny * g * rr };
-      }
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      /* 시침 점선 */
-      ctx.lineWidth = lw;
-      ctx.strokeStyle = 'rgba(90,90,96,' + (0.32 * weight).toFixed(3) + ')';
-      ctx.setLineDash([rr * 0.26, rr * 0.72]);
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      /* 바깥 스캘럽 */
-      ctx.lineWidth = lw * 1.05;
-      ctx.strokeStyle = 'rgba(84,84,90,' + (0.5 * weight).toFixed(3) + ')';
-      for (i = 0; i < marks.length; i++) {
-        var m = marks[i];
-        var p0 = at(m, -0.86, 0), p1 = at(m, -0.5, -0.66);
-        var p2 = at(m, 0.5, -0.66), p3 = at(m, 0.86, 0);
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
-        ctx.stroke();
-      }
-      /* 안쪽 작은 스캘럽 — 반 박자 어긋나게 겹친 이중 엣지 */
-      ctx.lineWidth = lw * 0.9;
-      ctx.strokeStyle = 'rgba(92,92,98,' + (0.38 * weight).toFixed(3) + ')';
-      for (i = 0; i < marks.length - 1; i++) {
-        var m1 = marks[i], m2 = marks[i + 1];
-        var mid = {
-          x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2,
-          tx: m1.tx, ty: m1.ty, nx: m1.nx, ny: m1.ny
-        };
-        var q0 = at(mid, -0.52, 0.9), q1 = at(mid, -0.28, 0.4);
-        var q2 = at(mid, 0.28, 0.4), q3 = at(mid, 0.52, 0.9);
-        ctx.beginPath();
-        ctx.moveTo(q0.x, q0.y);
-        ctx.bezierCurveTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y);
-        ctx.stroke();
-      }
-      /* 피코 — 이음매마다 작은 점 */
-      ctx.fillStyle = 'rgba(84,84,90,' + (0.4 * weight).toFixed(3) + ')';
-      for (i = 0; i < marks.length; i++) {
-        var pc = at(marks[i], 0, 0.14);
-        ctx.beginPath();
-        ctx.arc(pc.x, pc.y, Math.max(0.3, rr * 0.11), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      /* 잎맥 자수 — 세 칸마다 안쪽으로 작은 잎 */
-      ctx.lineWidth = lw * 0.85;
-      ctx.strokeStyle = 'rgba(92,92,98,' + (0.4 * weight).toFixed(3) + ')';
-      for (i = 1; i < marks.length; i += 3) {
-        var L = marks[i];
-        var b0 = at(L, 0, 0.18), b1 = at(L, 0.15, 0.9);
-        var b2 = at(L, 0, 1.12), b3 = at(L, -0.15, 0.9);
-        ctx.beginPath();
-        ctx.moveTo(b0.x, b0.y);
-        ctx.quadraticCurveTo(b1.x, b1.y, b2.x, b2.y);
-        ctx.quadraticCurveTo(b3.x, b3.y, b0.x, b0.y);
-        ctx.stroke();
-        var v0 = at(L, 0, 0.24), v1 = at(L, 0.02, 0.9);
-        ctx.beginPath();
-        ctx.moveTo(v0.x, v0.y);
-        ctx.lineTo(v1.x, v1.y);
-        ctx.stroke();
-      }
-      ctx.restore();
-      return marks;
-    }
-
-    var hem = poly(meta.hem);
-    var marks = run(hem, base, 1);
-    if (meta.neck && meta.neck.length >= 4) run(poly(meta.neck), base * 0.72, 0.88);
-
-    /* 밑단 꽃 — 스캘럽 안쪽에 얹는 보태니컬 자수 */
-    if (marks && marks.length > 6) {
-      var us = [0.12, 0.3, 0.48, 0.66, 0.84];
-      for (var j = 0; j < us.length; j++) {
-        var m = marks[Math.round(us[j] * (marks.length - 1))];
-        drawLineBlossom(ctx, m.x + m.nx * base * 0.55, m.y + m.ny * base * 0.55,
-          base * (1.35 + 0.3 * hash01(j, 2.2)), us[j] * 5.1, { xr: 0 });
-      }
-    }
-  }
-
-  /* 레이스 자수용 다섯 잎 꽃 — 채우지 않고 가는 선만 */
-  function drawLineBlossom(ctx, x, y, r, rot, o) {
-    o = o || {};
-    var xr = o.xr || 0;
-    var ax = Math.abs(xr); if (ax > 1) ax = 1;
-    var sq = 1 - 0.3 * Math.pow(ax, 1.4);
-    var seed = hash01(x * 0.21 + 4.1, y * 0.17);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot + xr * 0.18);
-    ctx.scale(sq, 1);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    var i, a, L, W;
-    for (i = 0; i < 5; i++) {
-      a = i * Math.PI * 2 / 5 - Math.PI / 2 + (hash01(i * 2.7 + seed, 1.3) - 0.5) * 0.22;
-      L = r * (0.86 + 0.18 * hash01(i * 1.6, seed * 3.1));
-      W = r * (0.25 + 0.07 * hash01(i * 3.7, 2.2));
-      ctx.save();
-      ctx.rotate(a);
-      ctx.strokeStyle = 'rgba(84,84,90,0.52)';
-      ctx.lineWidth = Math.max(0.42, r * 0.1);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(W, L * 0.3, W * 0.72, L * 0.95, 0, L);
-      ctx.bezierCurveTo(-W * 0.72, L * 0.92, -W * 0.98, L * 0.3, 0, 0);
-      ctx.stroke();
-      /* 꽃잎 결 */
-      ctx.beginPath();
-      ctx.moveTo(0, L * 0.1);
-      ctx.quadraticCurveTo(W * 0.16, L * 0.5, 0, L * 0.8);
-      ctx.strokeStyle = 'rgba(96,96,102,0.26)';
-      ctx.lineWidth = Math.max(0.22, r * 0.026);
-      ctx.stroke();
-      ctx.restore();
-    }
-    /* 꽃술 */
-    ctx.fillStyle = 'rgba(88,88,94,0.48)';
-    for (i = 0; i < 6; i++) {
-      a = i * Math.PI / 3 + 0.3;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * r * 0.13, Math.sin(a) * r * 0.13, Math.max(0.22, r * 0.042), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.065, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(88,88,94,0.45)';
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function hashRot(x, y) {
-    var v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-    return (v - Math.floor(v)) * Math.PI * 2;
-  }
-
-  /* 꽃 자수 — 크로키 위에 얹은 여리여리한 5잎 잔꽃 아플리케.
-     꽃잎마다 길이·폭·각도를 어긋나게 두고, 면은 거의 비우고 가는 선으로만 */
-  function drawFlower(ctx, x, y, r, rot, o) {
-    o = o || {};
-    var xr = o.xr || 0;
-    var ax = Math.abs(xr); if (ax > 1) ax = 1;
-    /* 가장자리로 갈수록 가로 폭이 좁아지고 안쪽으로 살짝 기운다 */
-    var squeeze = 1 - 0.3 * Math.pow(ax, 1.45);
-    var seed = hash01(x * 0.37 + y * 0.11, x * 0.13 - y * 0.29);
-    var rr = r * (0.88 + 0.24 * seed);
-    var petalLine = Math.max(0.35, Math.min(0.55, rr * 0.095));
-    var veinLine = Math.max(0.2, Math.min(0.34, rr * 0.05));
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot + xr * 0.24);
-    ctx.scale(squeeze, 1 + (1 - squeeze) * 0.2);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    var i, a, L, W, w1, w2, w3;
-    /* 꽃잎 5장 — 끝은 둥근 타원이 아니라 살짝 물결치는 유기적 윤곽 */
-    for (i = 0; i < 5; i++) {
-      a = i * Math.PI * 2 / 5 - Math.PI / 2 + (hash01(i * 2.3 + seed, 7.1) - 0.5) * 0.34;
-      L = rr * (0.8 + 0.28 * hash01(i * 1.7 + seed, 3.3));
-      W = rr * (0.25 + 0.08 * hash01(i * 3.1, seed * 2.2));
-      w1 = (hash01(i * 1.3, 5.7) - 0.5) * 0.26;
-      w2 = (hash01(i * 4.1, seed + 2.9) - 0.5) * 0.22;
-      w3 = 0.05 + 0.1 * hash01(i * 2.7, 4.4);
-      ctx.save();
-      ctx.rotate(a);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(W * (1 + w1), L * 0.17, W * (0.9 - w2), L * 0.64, W * 0.24, L * (0.92 + w3 * 0.5));
-      ctx.quadraticCurveTo(0, L * (0.86 - w3), -W * 0.26, L * (0.92 + w3 * 0.4));
-      ctx.bezierCurveTo(-W * (0.9 + w2), L * 0.62, -W * (1.02 - w1), L * 0.2, 0, 0);
-      ctx.fillStyle = 'rgba(120,120,128,0.035)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(74,74,82,0.44)';
-      ctx.lineWidth = petalLine;
-      ctx.stroke();
-      /* 꽃잎 안쪽 결선 1~2가닥 */
-      ctx.strokeStyle = 'rgba(96,96,104,0.2)';
-      ctx.lineWidth = veinLine;
-      ctx.beginPath();
-      ctx.moveTo(0, L * 0.14);
-      ctx.quadraticCurveTo(W * 0.18, L * 0.52, W * 0.03, L * 0.78);
-      ctx.stroke();
-      if (i % 2 === 0) {
-        ctx.beginPath();
-        ctx.moveTo(W * 0.04, L * 0.16);
-        ctx.quadraticCurveTo(-W * 0.2, L * 0.5, -W * 0.05, L * 0.74);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    /* 중심부 작은 점 수술 3~4개 */
-    var stamen = 3 + (seed > 0.52 ? 1 : 0);
-    var sr = Math.max(0.24, rr * 0.052);
-    for (i = 0; i < stamen; i++) {
-      a = i * Math.PI * 2 / stamen + 0.4 + 0.5 * hash01(i + seed, 1.9);
-      var dd = rr * (0.09 + 0.08 * hash01(i * 1.9, 2.4));
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * dd, Math.sin(a) * dd, sr, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(86,86,94,0.36)';
-      ctx.fill();
-    }
-    /* 한쪽에 아주 작은 잎사귀 윤곽 1~2개 */
-    var leafR = rr * 0.6;
-    for (i = 0; i < 2; i++) {
-      if (i === 1 && seed < 0.42) break;
-      a = Math.PI * (i === 0 ? 0.7 : 0.36) + (hash01(i * 5.3, seed) - 0.5) * 0.26;
-      L = rr * (0.4 + 0.16 * hash01(i * 2.1, 1.7));
-      W = L * (0.26 + 0.08 * hash01(i * 3.3, 5.1));
-      ctx.save();
-      ctx.rotate(a);
-      ctx.translate(0, leafR);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(W, L * 0.44, L * 0.05, L);
-      ctx.quadraticCurveTo(-W * 0.94, L * 0.44, 0, 0);
-      ctx.strokeStyle = 'rgba(82,82,90,0.3)';
-      ctx.lineWidth = Math.max(0.28, petalLine * 0.85);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(L * 0.02, L * 0.08);
-      ctx.quadraticCurveTo(W * 0.3, L * 0.46, L * 0.05, L * 0.88);
-      ctx.strokeStyle = 'rgba(96,96,104,0.18)';
-      ctx.lineWidth = veinLine;
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  /* 같은 크기의 진주는 그라데이션을 한 번만 만들어 쓴다 */
-  function beadGradient(ctx, rr) {
-    var key = (Math.round(rr * 4) / 4).toFixed(2);
-    var cache = ctx.__dretourBead;
-    if (!cache) { cache = {}; ctx.__dretourBead = cache; }
-    var g = cache[key];
-    if (g) return g;
-    var r = parseFloat(key);
-    if (r < 0.5) r = 0.5;
-    /* 반투명 화이트/실버 — 밝은 중심에서 외곽으로 옅게 풀린다 */
-    g = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.04, 0, 0, r * 1.06);
-    g.addColorStop(0, 'rgba(255,255,255,0.84)');
-    g.addColorStop(0.42, 'rgba(255,255,255,0.68)');
-    g.addColorStop(0.8, 'rgba(178,178,188,0.28)');
-    g.addColorStop(1, 'rgba(110,110,120,0.16)');
-    cache[key] = g;
-    return g;
-  }
-
-  /* 비즈 — 시드 비즈·진주처럼 가볍게. 전체 테두리 없이 우하단 호 그림자 + 좌상단 반짝임 */
-  function drawBead(ctx, x, y, r, o, idx) {
-    var xr = (o && o.xr) || 0;
-    var ax = Math.abs(xr); if (ax > 1) ax = 1;
-    var seed = hash01(x * 1.7, y * 2.3 + (idx || 0) * 0.61);
-    var rr = r * (0.84 + 0.36 * seed) * (1 - 0.26 * Math.pow(ax, 1.5));
-    if (rr < 0.5) rr = 0.5;
-    var ry = rr * (0.92 + 0.07 * seed);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(xr * 0.25);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rr, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = beadGradient(ctx, rr);
-    ctx.fill();
-    /* 우하단 120도 호에만 옅은 그림자 선 */
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rr * 0.96, ry * 0.96, 0, -0.06 * Math.PI, 0.61 * Math.PI);
-    ctx.strokeStyle = 'rgba(64,64,72,0.36)';
-    ctx.lineWidth = 0.35;
-    ctx.stroke();
-    /* 좌상단 작은 하이라이트 */
-    ctx.beginPath();
-    ctx.ellipse(-rr * 0.3, -ry * 0.32, rr * 0.29, ry * 0.25, -0.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fill();
-    /* 큰 비즈 일부에만 아주 가느다란 반짝임 */
-    if (rr > 1.3 && seed > 0.62) {
-      var gx = -rr * 0.26, gy = -ry * 0.3, gs = rr * (0.46 + 0.18 * seed);
-      ctx.beginPath();
-      ctx.moveTo(gx - gs, gy + rr * 0.06);
-      ctx.lineTo(gx + gs * 0.7, gy - rr * 0.04);
-      ctx.moveTo(gx + rr * 0.02, gy - gs * 0.72);
-      ctx.lineTo(gx - rr * 0.02, gy + gs * 0.4);
-      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
-      ctx.lineWidth = 0.22;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  /* 펜 — 중점 스무딩 + 시작·끝 테이퍼링 (좌표는 이미 2.5D 보정됨) */
-  function strokePolyline(ctx, pts, w) {
-    if (!pts.length) return;
-    var n = pts.length, i;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (n === 1) {
-      ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, Math.max(0.45, w * 0.5), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(58,58,66,0.5)';
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-    /* 아주 긴 획은 점을 솎아 — 손끝이 끌리는 동안 버벅이지 않게 */
-    if (n > 120) {
-      var thin = [], step = Math.ceil(n / 120);
-      for (i = 0; i < n; i += step) thin.push(pts[i]);
-      if (thin[thin.length - 1] !== pts[n - 1]) thin.push(pts[n - 1]);
-      pts = thin;
-      n = pts.length;
-    }
-    if (n === 2) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      ctx.lineTo(pts[1].x, pts[1].y);
-      ctx.lineWidth = w * 0.9;
-      ctx.strokeStyle = 'rgba(58,58,66,0.52)';
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-    /* 중점 스무딩 세그먼트 */
-    var segs = [], cur = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-    for (i = 1; i < n - 1; i++) {
-      var e = { x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 };
-      segs.push({ from: cur, c: pts[i], to: e, shade: pts[i].shade || 0 });
-      cur = e;
-    }
-    segs.push({ from: cur, c: pts[n - 1], to: pts[n - 1], shade: pts[n - 1].shade || 0 });
-    var m = segs.length;
-    /* 시작·끝 15% 구간을 0.45배까지 떨어뜨려 손으로 그은 펜선 느낌 */
-    var tp = Math.max(1, Math.round(m * 0.15));
-    function taper(k) {
-      if (k < tp) return 0.45 + 0.55 * (k / tp);
-      if (k > m - 1 - tp) return 0.45 + 0.55 * ((m - 1 - k) / tp);
-      return 1;
-    }
-    /* 굵기가 바뀌는 지점을 20여 곳으로 묶어 이음매(겹친 캡)가 보이지 않게 */
-    var chunk = Math.max(2, Math.ceil(m / 26)), j, kEnd;
-    for (i = 0; i < m; i += chunk) {
-      kEnd = Math.min(m, i + chunk);
-      var shade = 0;
-      for (j = i; j < kEnd; j++) shade += segs[j].shade;
-      shade /= (kEnd - i);
-      ctx.beginPath();
-      ctx.moveTo(segs[i].from.x, segs[i].from.y);
-      for (j = i; j < kEnd; j++) {
-        ctx.quadraticCurveTo(segs[j].c.x, segs[j].c.y, segs[j].to.x, segs[j].to.y);
-      }
-      ctx.lineWidth = Math.max(0.35, w * taper((i + kEnd - 1) / 2) * (0.94 + 0.18 * shade));
-      ctx.strokeStyle = 'rgba(58,58,66,0.56)';
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function paintInk(ctx, w, h, actions, opts) {
-    opts = opts || {};
-    if (opts.clear !== false) ctx.clearRect(0, 0, w, h);
-    var flowerR = Math.max(opts.thumb ? 1.8 : 3.4, w * 0.0125);
-    var beadR = Math.max(opts.thumb ? 0.65 : 0.95, w * 0.0042);
-    var penW = Math.max(opts.thumb ? 0.55 : 0.85, w * 0.0023);
-    /* 썸네일은 작은 칩 도안을 쓰므로 곡률 좌표를 건너뛴다 */
-    var wp = (opts.line && !opts.thumb) ? warpFor(opts.line, w, h, opts) : null;
-    var list = actions || [];
-    for (var n = 0; n < list.length; n++) {
-      var a = list[n], raw = a.pts || [], pts = [], i, p;
-      for (i = 0; i < raw.length; i++) {
-        if (wp) {
-          pts.push(warpPoint(wp, raw[i].x, raw[i].y));
-        } else {
-          pts.push({ x: raw[i].x * w, y: raw[i].y * h, xr: 0, shade: 0, halfPx: 0 });
-        }
-      }
-      if (a.tool === 'flower') {
-        for (i = 0; i < pts.length; i++) {
-          p = pts[i];
-          drawFlower(ctx, p.x, p.y, flowerR, hashRot(raw[i].x * w, raw[i].y * h), p);
-        }
-      } else if (a.tool === 'bead') {
-        for (i = 0; i < pts.length; i++) {
-          p = pts[i];
-          drawBead(ctx, p.x, p.y, beadR, p, i);
-        }
-      } else if (a.tool === 'pen') {
-        strokePolyline(ctx, pts, penW);
-      }
-    }
-  }
-
-  /* ------------------------------------------------- 도안 실시간 커스텀 레이어 */
-  function mapRowRange(map, t, v) {
-    if (!map) return null;
-    var yIdx = Math.round(v * (MAP_H - 1));
-    if (yIdx < 0) yIdx = 0;
-    if (yIdx >= MAP_H) yIdx = MAP_H - 1;
-    var half = map.half[yIdx];
-    if (!isNum(half) || half <= 0.01) return null;
-    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
-    var cx = t.ox + map.center[yIdx] * dw;
-    var lx = t.ox + (map.center[yIdx] - half) * dw;
-    var rx = t.ox + (map.center[yIdx] + half) * dw;
-    var y = t.oy + v * dh;
-    return { lx: lx, rx: rx, cx: cx, hw: (rx - lx) * 0.5, y: y };
-  }
-
-  function paintSkirt(ctx, w, h, line, skirt, opts) {
-    if (!skirt || skirt === '기본') return;
-    var map = dressMaps[line] || buildDressMap(line);
-    if (!map) return;
-    dressMaps[line] = map;
-    var t = frameOf(line, w, h, opts);
-    var rWaist = mapRowRange(map, t, 0.30);
-    var rMid = mapRowRange(map, t, 0.58);
-    var rHem = mapRowRange(map, t, 0.84);
-    if (!rWaist || !rMid || !rHem) return;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (skirt === '풍성') {
-      var expand = rHem.hw * 0.24;
-      ctx.fillStyle = 'rgba(244,245,248,0.55)';
-      ctx.strokeStyle = 'rgba(66,68,76,0.55)';
-      ctx.lineWidth = Math.max(1.0, w * 0.0028);
-      /* 왼쪽 볼륨 오버레이어 */
-      ctx.beginPath();
-      ctx.moveTo(rWaist.lx, rWaist.y);
-      ctx.bezierCurveTo(rMid.lx - expand * 0.85, rMid.y, rHem.lx - expand * 1.15, rHem.y - expand * 0.2, rHem.lx - expand, rHem.y + expand * 0.14);
-      ctx.quadraticCurveTo(rHem.cx - rHem.hw * 0.35, rHem.y + expand * 0.32, rHem.cx, rHem.y + expand * 0.18);
-      ctx.stroke();
-      /* 오른쪽 볼륨 오버레이어 */
-      ctx.beginPath();
-      ctx.moveTo(rWaist.rx, rWaist.y);
-      ctx.bezierCurveTo(rMid.rx + expand * 0.85, rMid.y, rHem.rx + expand * 1.15, rHem.y - expand * 0.2, rHem.rx + expand, rHem.y + expand * 0.14);
-      ctx.quadraticCurveTo(rHem.cx + rHem.hw * 0.35, rHem.y + expand * 0.32, rHem.cx, rHem.y + expand * 0.18);
-      ctx.stroke();
-      /* 2단 프릴 결선 */
-      ctx.strokeStyle = 'rgba(84,86,94,0.34)';
-      ctx.lineWidth = Math.max(0.7, w * 0.0018);
-      ctx.beginPath();
-      ctx.moveTo(rHem.lx - expand * 0.72, rHem.y - expand * 0.14);
-      ctx.quadraticCurveTo(rHem.cx, rHem.y + expand * 0.14, rHem.rx + expand * 0.72, rHem.y - expand * 0.14);
-      ctx.stroke();
-    } else if (skirt === '트레인') {
-      var drop = rHem.hw * 0.42;
-      var sweep = rHem.hw * 0.34;
-      ctx.strokeStyle = 'rgba(68,70,78,0.56)';
-      ctx.lineWidth = Math.max(1.0, w * 0.0028);
-      ctx.beginPath();
-      ctx.moveTo(rMid.rx, rMid.y + drop * 0.2);
-      ctx.bezierCurveTo(rHem.rx + sweep * 0.9, rHem.y + drop * 0.25, rHem.rx + sweep * 1.15, rHem.y + drop * 0.88, rHem.cx + sweep * 0.65, rHem.y + drop);
-      ctx.bezierCurveTo(rHem.cx, rHem.y + drop * 1.08, rHem.lx - sweep * 0.3, rHem.y + drop * 0.65, rHem.lx - sweep * 0.18, rHem.y + drop * 0.16);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(88,90,98,0.30)';
-      ctx.lineWidth = Math.max(0.7, w * 0.0018);
-      ctx.beginPath();
-      ctx.moveTo(rHem.cx + rHem.hw * 0.35, rHem.y + drop * 0.15);
-      ctx.quadraticCurveTo(rHem.rx + sweep * 0.45, rHem.y + drop * 0.55, rHem.cx + sweep * 0.32, rHem.y + drop * 0.86);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function paintFabric(ctx, w, h, line, fabric, opts) {
-    if (!fabric) return;
-    var map = dressMaps[line] || buildDressMap(line);
-    if (!map) return;
-    dressMaps[line] = map;
-    var t = frameOf(line, w, h, opts);
-    ctx.save();
-    ctx.lineCap = 'round';
-    if (fabric === '실크' || fabric === '새틴') {
-      var cols = fabric === '새틴' ? [-0.46, -0.14, 0.22, 0.52] : [-0.36, 0.12, 0.44];
-      for (var c = 0; c < cols.length; c++) {
-        ctx.beginPath();
-        var started = false;
-        for (var v = 0.18; v <= 0.84; v += 0.03) {
-          var r = mapRowRange(map, t, v);
-          if (!r) continue;
-          var px = r.cx + r.hw * cols[c];
-          if (!started) { ctx.moveTo(px, r.y); started = true; }
-          else ctx.lineTo(px, r.y);
-        }
-        ctx.strokeStyle = fabric === '새틴' ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.52)';
-        ctx.lineWidth = Math.max(2.2, w * (fabric === '새틴' ? 0.011 : 0.0075));
-        ctx.stroke();
-      }
-    } else if (fabric === '튤') {
-      ctx.strokeStyle = 'rgba(92,94,104,0.28)';
-      ctx.lineWidth = Math.max(0.65, w * 0.0016);
-      for (var k = 0; k < 4; k++) {
-        var v0 = 0.30 + k * 0.13;
-        var r0 = mapRowRange(map, t, v0);
-        if (!r0) continue;
-        ctx.beginPath();
-        ctx.moveTo(r0.lx + r0.hw * 0.08, r0.y);
-        ctx.quadraticCurveTo(r0.cx, r0.y + r0.hw * 0.16, r0.rx - r0.hw * 0.08, r0.y - r0.hw * 0.04);
-        ctx.stroke();
-      }
-    } else if (fabric === '크레이프') {
-      ctx.strokeStyle = 'rgba(72,74,82,0.28)';
-      ctx.lineWidth = Math.max(0.75, w * 0.0018);
-      [-0.24, 0.24].forEach(function (off) {
-        ctx.beginPath();
-        var started = false;
-        for (var v = 0.24; v <= 0.82; v += 0.04) {
-          var r = mapRowRange(map, t, v);
-          if (!r) continue;
-          var px = r.cx + r.hw * off;
-          if (!started) { ctx.moveTo(px, r.y); started = true; }
-          else ctx.lineTo(px, r.y);
-        }
-        ctx.stroke();
-      });
-    }
-    ctx.restore();
-  }
-
-  function paintNeckline(ctx, w, h, line, neckline, opts) {
-    if (!neckline || neckline === '하트넥') return;
-    var meta = sketchMeta && sketchMeta[line];
-    if (!meta || !meta.neck || meta.neck.length < 3) return;
-    var t = frameOf(line, w, h, opts);
-    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
-    var n0 = meta.neck[0];
-    var nMid = meta.neck[Math.floor(meta.neck.length / 2)];
-    var nEnd = meta.neck[meta.neck.length - 1];
-    var lx = t.ox + n0[0] * dw, ly = t.oy + n0[1] * dh;
-    var cx = t.ox + nMid[0] * dw, cy = t.oy + nMid[1] * dh;
-    var rx = t.ox + nEnd[0] * dw, ry = t.oy + nEnd[1] * dh;
-    var bw = rx - lx;
-    if (bw <= 4) return;
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    /* 기존 튜브탑/하트 상단 중앙부를 부드럽게 정리해 새 네크라인이 깔끔하게 보이도록 */
-    if (neckline === '브이넥' || neckline === '스퀘어넥' || neckline === '라운드넥' || neckline === '홀터') {
-      ctx.fillStyle = 'rgba(246,247,249,0.88)';
-      ctx.beginPath();
-      ctx.ellipse(cx, Math.min(ly, ry) + bw * 0.04, bw * 0.48, bw * 0.16, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.strokeStyle = 'rgba(46,48,56,0.78)';
-    ctx.lineWidth = Math.max(1.1, w * 0.0032);
-
-    if (neckline === '브이넥') {
-      var strapY = Math.min(ly, ry) - bw * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(lx + bw * 0.10, strapY);
-      ctx.lineTo(lx + bw * 0.04, ly + bw * 0.03);
-      ctx.lineTo(cx, cy + bw * 0.36);
-      ctx.lineTo(rx - bw * 0.04, ry + bw * 0.03);
-      ctx.lineTo(rx - bw * 0.10, strapY);
-      ctx.stroke();
-    } else if (neckline === '스퀘어넥') {
-      var sqTop = Math.min(ly, ry) - bw * 0.34;
-      var sqBot = Math.max(ly, ry) + bw * 0.16;
-      ctx.beginPath();
-      ctx.moveTo(lx + bw * 0.08, sqTop);
-      ctx.lineTo(lx + bw * 0.10, sqBot);
-      ctx.lineTo(rx - bw * 0.10, sqBot);
-      ctx.lineTo(rx - bw * 0.08, sqTop);
-      ctx.stroke();
-    } else if (neckline === '라운드넥') {
-      var rdTop = Math.min(ly, ry) - bw * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(lx + bw * 0.08, rdTop);
-      ctx.lineTo(lx + bw * 0.06, ly + bw * 0.04);
-      ctx.quadraticCurveTo(cx, cy + bw * 0.34, rx - bw * 0.06, ry + bw * 0.04);
-      ctx.lineTo(rx - bw * 0.08, rdTop);
-      ctx.stroke();
-    } else if (neckline === '오프숄더') {
-      var armOut = bw * 0.34;
-      ctx.fillStyle = 'rgba(246,247,249,0.72)';
-      ctx.beginPath();
-      ctx.moveTo(lx - armOut, ly + bw * 0.06);
-      ctx.quadraticCurveTo(cx, cy + bw * 0.22, rx + armOut, ry + bw * 0.06);
-      ctx.lineTo(rx + armOut * 0.88, ry + bw * 0.22);
-      ctx.quadraticCurveTo(cx, cy + bw * 0.36, lx - armOut * 0.88, ly + bw * 0.22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (neckline === '홀터') {
-      var neckY = Math.min(ly, ry) - bw * 0.44;
-      ctx.beginPath();
-      ctx.moveTo(lx + bw * 0.04, ly + bw * 0.06);
-      ctx.quadraticCurveTo(cx - bw * 0.12, neckY + bw * 0.2, cx - bw * 0.08, neckY);
-      ctx.lineTo(cx + bw * 0.08, neckY);
-      ctx.quadraticCurveTo(cx + bw * 0.12, neckY + bw * 0.2, rx - bw * 0.04, ry + bw * 0.06);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function paintBolero(ctx, w, h, line, bolero, opts) {
-    if (!bolero || bolero === '볼레로 없음') return;
-    var meta = sketchMeta && sketchMeta[line];
-    if (!meta || !meta.neck || meta.neck.length < 3) return;
-    var t = frameOf(line, w, h, opts);
-    var dw = SKETCH_W * t.s, dh = SKETCH_H * t.s;
-    var n0 = meta.neck[0];
-    var nMid = meta.neck[Math.floor(meta.neck.length / 2)];
-    var nEnd = meta.neck[meta.neck.length - 1];
-    var lx = t.ox + n0[0] * dw, ly = t.oy + n0[1] * dh;
-    var cx = t.ox + nMid[0] * dw, cy = t.oy + nMid[1] * dh;
-    var rx = t.ox + nEnd[0] * dw, ry = t.oy + nEnd[1] * dh;
-    var bw = rx - lx;
-    if (bw <= 4) return;
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(62,64,72,0.58)';
-    ctx.fillStyle = 'rgba(255,255,255,0.34)';
-    ctx.lineWidth = Math.max(0.95, w * 0.0026);
-
-    if (bolero === '긴팔 볼레로') {
-      var shY = Math.min(ly, ry) - bw * 0.24;
-      var wristY = ly + bw * 1.48;
-      [-1, 1].forEach(function (dir) {
-        var sx = dir < 0 ? lx : rx;
-        var sy = dir < 0 ? ly : ry;
-        ctx.beginPath();
-        ctx.moveTo(sx - dir * bw * 0.08, shY);
-        ctx.bezierCurveTo(sx + dir * bw * 0.18, shY + bw * 0.08, sx + dir * bw * 0.24, sy + bw * 0.65, sx + dir * bw * 0.26, wristY);
-        ctx.lineTo(sx + dir * bw * 0.14, wristY + bw * 0.02);
-        ctx.quadraticCurveTo(sx + dir * bw * 0.08, sy + bw * 0.65, sx, sy + bw * 0.14);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-    } else if (bolero === '숄 볼레로') {
-      var shL = lx - bw * 0.24, shR = rx + bw * 0.24;
-      ctx.beginPath();
-      ctx.moveTo(shL, ly - bw * 0.12);
-      ctx.quadraticCurveTo(cx, cy - bw * 0.22, shR, ry - bw * 0.12);
-      ctx.quadraticCurveTo(shR + bw * 0.04, ry + bw * 0.20, cx + bw * 0.24, cy + bw * 0.22);
-      ctx.quadraticCurveTo(cx, cy + bw * 0.10, cx - bw * 0.24, cy + bw * 0.22);
-      ctx.quadraticCurveTo(shL - bw * 0.04, ly + bw * 0.20, shL, ly - bw * 0.12);
-      ctx.fill();
-      ctx.stroke();
-    } else if (bolero === '케이프') {
-      var cShY = Math.min(ly, ry) - bw * 0.24;
-      var cBot = ly + bw * 1.45;
-      ctx.fillStyle = 'rgba(255,255,255,0.44)';
-      /* 목 앞 연결 라인 */
-      ctx.beginPath();
-      ctx.moveTo(lx + bw * 0.08, cShY + bw * 0.04);
-      ctx.quadraticCurveTo(cx, cShY + bw * 0.14, rx - bw * 0.08, cShY + bw * 0.04);
-      ctx.stroke();
-      [-1, 1].forEach(function (dir) {
-        var sx = dir < 0 ? lx : rx;
-        ctx.beginPath();
-        ctx.moveTo(sx - dir * bw * 0.06, cShY);
-        ctx.quadraticCurveTo(sx + dir * bw * 0.18, cShY + bw * 0.10, sx + dir * bw * 0.30, cBot);
-        ctx.quadraticCurveTo(sx + dir * bw * 0.18, cBot + bw * 0.08, sx + dir * bw * 0.06, cBot - bw * 0.04);
-        ctx.quadraticCurveTo(sx + dir * bw * 0.04, cShY + bw * 0.55, sx - dir * bw * 0.06, cShY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-    } else if (bolero === '분리형 슬리브') {
-      [-1, 1].forEach(function (dir) {
-        var sx = dir < 0 ? lx : rx;
-        var sy = dir < 0 ? ly : ry;
-        ctx.beginPath();
-        ctx.ellipse(sx + dir * bw * 0.14, sy + bw * 0.34, bw * 0.11, bw * 0.28, dir * 0.12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-    }
-    ctx.restore();
-  }
-
-  function paintFineBeads(ctx, w, h, line, opts) {
-    var map = dressMaps[line] || buildDressMap(line);
-    if (!map) return;
-    dressMaps[line] = map;
-    var t = frameOf(line, w, h, opts);
-    ctx.save();
-    for (var i = 0; i < 88; i++) {
-      var v = 0.14 + hash01(i * 1.73, 9.1) * 0.70;
-      var r = mapRowRange(map, t, v);
-      if (!r) continue;
-      var xr = (hash01(i * 3.17, 4.7) - 0.5) * 1.72;
-      var px = r.cx + r.hw * xr;
-      var py = r.y + (hash01(i * 2.11, 7.3) - 0.5) * 8;
-      var rad = Math.max(0.75, w * (0.0018 + 0.0014 * hash01(i, 2.3)));
-      ctx.beginPath();
-      ctx.arc(px, py, rad, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.86)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(84,88,98,0.48)';
-      ctx.lineWidth = Math.max(0.45, w * 0.001);
-      ctx.stroke();
-      if (i % 7 === 0) {
-        var sp = rad * 2.6;
-        ctx.beginPath();
-        ctx.moveTo(px - sp, py); ctx.lineTo(px + sp, py);
-        ctx.moveTo(px, py - sp); ctx.lineTo(px, py + sp);
-        ctx.strokeStyle = 'rgba(110,114,126,0.52)';
-        ctx.lineWidth = Math.max(0.4, w * 0.0009);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  function paintSceneBase(ctx, w, h, dress, opts) {
-    opts = opts || {};
-    ctx.clearRect(0, 0, w, h);
-    if (!dress || !dress.line) return;
-    if (opts.thumb) {
-      drawSketchThumb(ctx, w, h, dress.line);
-      return;
-    }
-    if (dress.veil) paintVeil(ctx, w, h, dress.line, opts);
-    paintSkirt(ctx, w, h, dress.line, dress.skirt, opts);
-    drawSketch(ctx, w, h, dress.line, { boost: true });
-    paintFabric(ctx, w, h, dress.line, dress.fabric, opts);
-    if (dress.lace || dress.fabric === '레이스') paintLace(ctx, w, h, dress.line, opts);
-    paintNeckline(ctx, w, h, dress.line, dress.neckline, opts);
-    paintBolero(ctx, w, h, dress.line, dress.bolero, opts);
-    if (dress.beads) paintFineBeads(ctx, w, h, dress.line, opts);
-  }
-
-  function paintThumbs() {
-    var list = document.querySelectorAll('canvas[data-thumb-dress]');
-    for (var i = 0; i < list.length; i++) {
-      var cv = list[i];
-      var f = findShopById(cv.getAttribute('data-thumb-shop'));
-      if (!f) continue;
-      var did = cv.getAttribute('data-thumb-dress');
-      var dress = null;
-      for (var j = 0; j < f.shop.dresses.length; j++) if (f.shop.dresses[j].id === did) dress = f.shop.dresses[j];
-      var w = cv.clientWidth || 52, h = cv.clientHeight || 66;
-      if (!w || !h) continue;
-      var ctx = sizeCanvas(cv, w, h);
-      ctx.clearRect(0, 0, w, h);
-      paintSceneBase(ctx, w, h, dress, { thumb: true });
-      paintInk(ctx, w, h, (dress && dress.drawing.actions) || [],
-        { clear: false, line: dress && dress.line, thumb: true });
-    }
-  }
-
-  /* 스케치 이미지가 늦게 로드되면 지금 화면만 다시 칠한다 */
-  function repaintSketches() {
-    paintThumbs();
-    if (!activeFit) return;
-    var v50Host = document.getElementById('v050-stage');
-    if (v50Host && window.DRETOUR_V050 && activeFit.data.line) {
-      v50Host.innerHTML = window.DRETOUR_V050.renderDressSVG(toV050Dress(activeFit.data), {
-        surfaceStyle: 'master', side: ui.fitSide || 'front', framing: 'figure'
-      });
-    }
-    var base = document.getElementById('base');
-    var stage = document.querySelector('.stage');
-    if (base && stage) {
-      var w = stage.clientWidth, h = stage.clientHeight;
-      if (w && h) {
-        var ctx = sizeCanvas(base, w, h);
-        paintSceneBase(ctx, w, h, activeFit.data);
-      }
-    }
-    drawInkLayer();
-  }
-
-  /* ------------------------------------------------------------ fit canvas */
-  function drawInkLayer() {
-    var ink = document.getElementById('ink');
-    if (!ink || !activeFit) return;
-    var ctx = ink.getContext('2d');
-    var dpr = Math.min(window.devicePixelRatio || 1, 3);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintInk(ctx, ink.clientWidth, ink.clientHeight, activeFit.data.actions,
-      { line: activeFit.data.line });
+  function optionGroup(label, key, values, selected) {
+    return '<div class="v050-subsec"><span class="v050-sublbl">'+label+'</span><div class="v050-chips">' +
+      values.map(([id, name], i) => {
+        var on = selected ? selected === id : !i;
+        return '<button class="sub-chip'+(on?' is-on':'')+'" data-act="attr-opt" data-key="'+key+'" data-value="'+id+'" aria-pressed="'+on+'">'+name+'</button>';
+      }).join('')+'</div></div>';
   }
 
   function refreshToolbar() {
-    if (!activeFit) return;
-    var n = activeFit.data.actions.length;
-    var undo = document.querySelector('[data-tool="undo"]');
-    if (undo) undo.disabled = n === 0;
-    var clear = document.querySelector('[data-tool="clear"]');
-    if (clear) clear.disabled = n === 0;
-    var lace = document.querySelector('[data-tool="lace"]');
-    if (lace) { lace.classList.toggle('is-on', !!activeFit.data.lace); lace.setAttribute('aria-pressed', String(!!activeFit.data.lace)); }
-    var veil = document.querySelector('[data-tool="veil"]');
-    if (veil) { veil.classList.toggle('is-on', !!activeFit.data.veil); veil.setAttribute('aria-pressed', String(!!activeFit.data.veil)); }
+    if (!activeFit || !ui.drawMode) return;
+    var h = studio.historyFor(activeFit, ui.fitSide);
+    var any = activeFit.data.actions.some(a => a.side === ui.fitSide);
+    for (var key of ['undo','redo','clear']) {
+      var button = document.querySelector('[data-tool="'+key+'"]');
+      if (button) button.disabled = key === 'clear' ? !any : !h[key].length && (key !== 'undo' || !any);
+    }
   }
 
   function setupFitCanvas() {
-    var stage = document.querySelector('.stage');
-    var base = document.getElementById('base');
-    var ink = document.getElementById('ink');
-    if (!stage || !ink || !activeFit || !activeFit.data.line) return;
-
-    function paintAll() {
-      var w = stage.clientWidth, h = stage.clientHeight;
-      if (!w || !h) return;
-      if (base) {
-        var ctxB = sizeCanvas(base, w, h);
-        paintSceneBase(ctxB, w, h, activeFit.data);
-      }
-      var ctxI = sizeCanvas(ink, w, h);
-      paintInk(ctxI, w, h, activeFit.data.actions, { line: activeFit.data.line });
-    }
-    paintAll();
-
-    var ro = new ResizeObserver(function () { paintAll(); });
-    ro.observe(stage);
-    if (fitObserver) fitObserver.disconnect();
-    fitObserver = ro;
-
-    var cur = null, lastPx = null, pid = null;
-
-    function rectOf() { return ink.getBoundingClientRect(); }
-    function toNorm(e) {
-      var r = rectOf();
-      return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) };
-    }
-
-    ink.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (!activeFit) return;
-      e.preventDefault();
-      try { ink.setPointerCapture(e.pointerId); } catch (err) {}
-      var r = rectOf();
-      var p = toNorm(e);
-      var action = { tool: ui.tool, pts: [p] };
-      activeFit.data.actions.push(action);
-      cur = action;
-      pid = e.pointerId;
-      lastPx = { x: p.x * r.width, y: p.y * r.height };
-      drawInkLayer();
-      refreshToolbar();
-      saveDraftStorage();
-    });
-
-    ink.addEventListener('pointermove', function (e) {
-      if (!cur || !activeFit || e.pointerId !== pid) return;
-      var r = rectOf();
-      var p = toNorm(e);
-      var px = { x: p.x * r.width, y: p.y * r.height };
-      if (cur.tool === 'pen') {
-        if (Math.hypot(px.x - lastPx.x, px.y - lastPx.y) < 1.2) return;
-        cur.pts.push(p);
-        lastPx = px;
-        drawInkLayer();
-        return;
-      }
-      /* 꽃은 잔꽃 크기에 맞춰 촘촘하게, 비즈는 실에 꿴 시드 비즈처럼 붙여 */
-      var gap = cur.tool === 'flower' ? Math.max(12, r.width * 0.045) : Math.max(3.8, r.width * 0.0122);
-      var guard = 0;
-      var changed = false;
-      while (guard++ < 400) {
-        var dx = px.x - lastPx.x, dy = px.y - lastPx.y;
-        var dist = Math.hypot(dx, dy);
-        if (dist < gap) break;
-        var tt = gap / dist;
-        var nx = lastPx.x + dx * tt, ny = lastPx.y + dy * tt;
-        cur.pts.push({ x: clamp01(nx / r.width), y: clamp01(ny / r.height) });
-        lastPx = { x: nx, y: ny };
-        changed = true;
-      }
-      if (changed) drawInkLayer();
-    });
-
-    function endStroke(e) {
-      if (!cur || (pid != null && e && e.pointerId !== pid)) return;
-      cur = null;
-      pid = null;
-      drawInkLayer();
-      refreshToolbar();
+    var svg = document.querySelector('#v050-stage svg');
+    if (!svg || !activeFit) return;
+    finishStroke = studio.attachStudio(svg, activeFit, ui, function () {
       snapshotFit();
-      saveDraftStorage();
-    }
-    ink.addEventListener('pointerup', endStroke);
-    ink.addEventListener('pointercancel', endStroke);
+      refreshToolbar();
+    });
+    refreshToolbar();
+  }
+
+  var previewObserver;
+  function previewArt(shop, dress) {
+    return '<img class="art-preview" data-shop="'+shop.id+'" data-dress="'+dress.id+'" alt="'+esc(dressTags(dress).join(' · '))+'">';
+  }
+
+  // Use a single illustration for the editor, list, comparison and PNG.
+  // Lazy images avoid mounting thousands of embroidery paths in every card.
+  async function loadArt(dress, both = false) {
+    var draw = both ? studio.renderDressSheetSVG : studio.renderDressSVG;
+    var width = both ? 2160 : 1080, height = both ? 1560 : 1500;
+    var svg = draw(toV050Dress(dress), {surfaceStyle:'master'})
+      .replace('<svg ', '<svg width="'+width+'" height="'+height+'" ');
+    var im = new Image();
+    var url = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}));
+    try {
+      im.src = url;
+      await im.decode();
+      return im;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function setupPreviews() {
+    var list = app.querySelectorAll('.art-preview');
+    if (!list.length) return;
+    previewObserver = new IntersectionObserver(entries => {
+      entries.forEach(async entry => {
+        if (!entry.isIntersecting) return;
+        var node = entry.target;
+        previewObserver.unobserve(node);
+        var d = findShopById(node.dataset.shop)?.shop.dresses.find(d => d.id === node.dataset.dress);
+        if (!d) return;
+        try {
+          var im = await loadArt(d);
+          if (!node.isConnected) return;
+          var c = document.createElement('canvas');
+          c.width = 432; c.height = 600;
+          c.getContext('2d').drawImage(im,0,0,432,600);
+          node.src = c.toDataURL('image/png');
+        } catch { node.src = 'assets/card_'+d.line+'.png'; }
+      });
+    }, {rootMargin:'120px'});
+    list.forEach(node => previewObserver.observe(node));
+  }
+
+  async function exportDress() {
+    var fit = activeFit;
+    try {
+      var im = await loadArt(fit.data, true);
+      var c = document.createElement('canvas');
+      c.width = 2160; c.height = 1560;
+      c.getContext('2d').drawImage(im,0,0);
+      c.toBlob(blob => {
+        if (!blob) { toast('이미지를 만들지 못했어요.'); return; }
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = '드투어-'+fit.number+'번-앞뒤.png';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      });
+    } catch { toast('이미지를 만들지 못했어요.'); }
+  }
+
+  async function deleteFit() {
+    var fit = activeFit;
+    if (!fit?.dressId || !await showModal({title:dressName(fit.number)+'를 삭제할까요?',
+      body:'이 드레스의 그림과 메모가 함께 삭제돼요.',confirm:'삭제',danger:true}) || activeFit !== fit) return;
+    var {tour, shop} = findShopById(fit.shopId);
+    var before = shop.dresses;
+    shop.dresses = before.filter(d => d.id !== fit.dressId);
+    touchTour(tour);
+    if (!saveNow()) { shop.dresses = before; return; }
+    activeFit = null;
+    go('#/shop/'+shop.id);
   }
 
   /* ------------------------------------------------------------------ modal */
@@ -3086,6 +2095,7 @@
       root.querySelectorAll('[data-modal]').forEach(function (b) {
         b.addEventListener('click', function () { done(b.getAttribute('data-modal') === 'ok'); });
       });
+      root.querySelector('[data-modal=cancel]').focus();
       var bd = root.querySelector('.modal-backdrop');
       bd.addEventListener('click', function (e) { if (e.target === bd) done(false); });
     });
@@ -3162,7 +2172,6 @@
   }
   function closeSheet() {
     snapshotFit();
-    saveDraftStorage();
     closeSheetShell();
     render();
   }
@@ -3348,16 +2357,21 @@
 
   /* ----------------------------------------------------------------- render */
   function render() {
+    if (finishStroke) { finishStroke(); finishStroke = null; }
     var r = currentRoute();
     var key = routeKey(r);
+    if (lastKey && key !== lastKey) flushPendingSave();
     if (ui.sheet && r.name !== 'fit') closeSheetShell();
     if (ui.shopSheet && r.name !== 'tour') closeShopSheet();
     if (ui.infoSheet && r.name !== 'shop') closeInfoSheet();
 
     if (activeFit && !(r.name === 'fit' && r.shopId === activeFit.shopId && (r.dressId || 'new') === (activeFit.dressId || 'new'))) {
-      flushFit();
+      if (!flushFit()) {
+        history.replaceState(null, '', '#/fit/'+activeFit.shopId+'/'+(activeFit.dressId || 'new'));
+        return;
+      }
     }
-    if (fitObserver) { fitObserver.disconnect(); fitObserver = null; }
+    if (previewObserver) previewObserver.disconnect();
 
     var prevY = window.scrollY;
     var sameRoute = key === lastKey;
@@ -3398,7 +2412,11 @@
       html = viewTour();
     }
 
+    var oldPanel = app.querySelector('.v050-panel');
+    var scroll = oldPanel && sameRoute && oldPanel.dataset.tab === ui.fitTab ? oldPanel.scrollTop : 0;
     app.innerHTML = html;
+    var panel = app.querySelector('.v050-panel');
+    if (panel) { panel.dataset.tab = ui.fitTab; panel.scrollTop = scroll; }
     document.body.classList.toggle('has-bottombar', !!document.querySelector('.bottombar'));
     lastKey = key;
     window.scrollTo(0, sameRoute ? prevY : 0);
@@ -3407,7 +2425,7 @@
 
   function afterRender(r) {
     updateSaveInd();
-    paintThumbs();
+    setupPreviews();
     if (r.name === 'fit') setupFitCanvas();
     var ts = document.getElementById('tip-slider');
     var td = document.getElementById('tip-dots');
@@ -3422,10 +2440,7 @@
   }
 
   function updateSaveInd() {
-    var el = document.querySelectorAll('[data-save-ind]');
-    for (var i = 0; i < el.length; i++) {
-      if (!el[i].getAttribute('data-state')) el[i].setAttribute('data-state', 'saved');
-    }
+    setSync(syncState);
   }
 
   /* -------------------------------------------------------------- actions */
@@ -3449,6 +2464,7 @@
     var name = useMeta && useMeta.name ? String(useMeta.name).trim() : typed;
     if (!name) { if (input) input.focus(); toast('드레스샵 이름이 비어 있어요.'); return; }
     var tour = ensureTour();
+    if (tour.shops.some(s => compactKo(s.name) === compactKo(name))) { toast('이미 추가한 드레스샵이에요.'); return; }
     var newId = uid('s');
     tour.shops.push({
       id: newId, name: name, order: tour.shops.length + 1,
@@ -3460,7 +2476,7 @@
       close: { time: '' }, memo: '', dresses: [], createdAt: nowISO()
     });
     touchTour(tour);
-    if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
+    if (!saveNow()) { tour.shops.pop(); toast('저장하지 못했어요. 다시 추가해 주세요.'); return; }
     ui.justAddedId = newId;
     setTimeout(function () {
       if (ui.justAddedId === newId) ui.justAddedId = null;
@@ -3472,75 +2488,32 @@
   }
 
   function actLine(line) {
-    if (!activeFit) return;
-    activeFit.data.line = activeFit.data.line === line ? null : line;
-    if (!activeFit.data.line) {
-      activeFit.data.lace = false;
-      activeFit.data.veil = false;
-    }
+    if (!activeFit || !LINE_KEYS.includes(line)) return;
+    activeFit.data.line = line;
+    ui.focus = 'full';
     snapshotFit();
-    saveDraftStorage();
     render();
   }
 
-  function actTool(tool) {
+  async function actTool(tool) {
     if (!activeFit) return;
-    if (tool === 'undo') { actUndo(); return; }
-    if (tool === 'clear') { actClear(); return; }
-    if (tool === 'lace') {
-      if (!activeFit.data.line) { toast('라인을 먼저 골라요.'); return; }
-      activeFit.data.lace = !activeFit.data.lace;
-      snapshotFit();
-      saveDraftStorage();
-      render();
-      toast(activeFit && activeFit.data.lace ? '레이스를 얹었어요.' : '레이스를 뺐어요.');
-      return;
-    }
-    if (tool === 'veil') {
-      if (!activeFit.data.line) { toast('라인을 먼저 골라요.'); return; }
-      activeFit.data.veil = !activeFit.data.veil;
-      snapshotFit();
-      saveDraftStorage();
-      render();
-      toast(activeFit && activeFit.data.veil ? '베일을 얹었어요.' : '베일을 뺐어요.');
-      return;
-    }
-    ui.tool = tool;
-    render();
-  }
-
-  function actUndo() {
-    if (!activeFit) return;
-    if (!activeFit.data.actions.length) return;
-    activeFit.data.actions.pop();
-    drawInkLayer();
-    refreshToolbar();
+    var fit = activeFit, side = ui.fitSide;
+    if (tool === 'clear' && !await showModal({
+      title: (side === 'front' ? '앞면' : '뒷면')+' 그림을 지울까요?',
+      body:'직접 그린 선과 장식만 지워져요.', confirm:'비우기', danger:true
+    })) return;
+    if (activeFit !== fit) return;
+    if (['undo','redo','clear'].includes(tool)) studio.changeInk(fit, side, tool);
+    else if (tool === 'veil') { fit.data.line ||= 'aline'; fit.data.veil = !fit.data.veil; }
+    else { ui.tool = tool; render(); return; }
     snapshotFit();
-    saveDraftStorage();
-  }
-
-  function actClear() {
-    if (!activeFit || !activeFit.data.actions.length) return;
-    showModal({
-      title: '그린 것을 전부 지울까요?',
-      body: '이 드레스에 그린 꽃·비즈·펜이 모두 사라져요. 라인과 메모는 그대로 남아요.',
-      confirm: '전부 지우기', cancel: '취소', danger: true
-    }).then(function (ok) {
-      if (!ok || !activeFit) return;
-      activeFit.data.actions = [];
-      drawInkLayer();
-      refreshToolbar();
-      snapshotFit();
-      saveDraftStorage();
-      toast('그린 것을 지웠어요.');
-    });
+    render();
   }
 
   function actFav() {
     if (!activeFit) return;
     activeFit.data.fav = !activeFit.data.fav;
     snapshotFit();
-    saveDraftStorage();
     render();
     toast(activeFit && activeFit.data.fav ? '찜한 드레스로 남겼어요.' : '찜을 뺐어요.');
   }
@@ -3549,7 +2522,6 @@
     if (!activeFit) return;
     activeFit.data.hold = !activeFit.data.hold;
     snapshotFit();
-    saveDraftStorage();
     render();
     toast(activeFit && activeFit.data.hold ? '보관 중으로 표시했어요.' : '보관 표시를 뺐어요.');
   }
@@ -3577,7 +2549,7 @@
     }
     var shopId = activeFit.shopId;
     var ok = commitFit();
-    if (!ok) { ui.pending = 'next'; return; }
+    if (!ok) { ui.pending = 'save'; return; }
     ui.pending = null;
     if (ui.sheet) closeSheetShell();
     showModal({
@@ -3598,7 +2570,7 @@
     var was = tour.pick;
     tour.pick = was === shopId ? null : shopId;
     tour.updatedAt = nowISO();
-    if (!saveNow()) { toast('저장하지 못했어요. 입력은 그대로 있어요.'); return; }
+    if (!saveNow()) { tour.pick = was; return; }
     render();
     toast(tour.pick ? '1픽으로 표시했어요.' : '1픽 표시를 지웠어요.');
   }
@@ -3622,10 +2594,14 @@
     }
   }
 
-  function saveSummaryCanvas(pair) {
+  async function saveSummaryCanvas(pair) {
     var canvas;
     try {
-      canvas = buildSummaryCanvas(pair.tour, pair.shops);
+      var images = await Promise.all(pair.shops.slice(0,2).map(async shop => {
+        var d = featuredDress(shop);
+        return d?.line ? loadArt(d) : null;
+      }));
+      canvas = buildSummaryCanvas(pair.tour, pair.shops, images);
     } catch (e) {
       toast('요약 카드를 만들지 못했어요.');
       return;
@@ -3686,11 +2662,13 @@
     if (!tour || !Array.isArray(tour.shops)) return;
     var next = tour.shops.filter(function (s) { return s.id !== shopId; });
     if (next.length === tour.shops.length) return;
+    var previous = tour.shops, pick = tour.pick;
     tour.shops = next;
     if (tour.pick === shopId) tour.pick = null;
     if (!tour.shops.length) ui.shopEdit = false;
     touchTour(tour);
-    saveNow();
+    if (!saveNow()) { tour.shops = previous; tour.pick = pick; return; }
+    clearDraftStorage(shopId);
     render();
     toast('드레스샵을 지웠어요.');
   }
@@ -3719,9 +2697,8 @@
   function actAttrOpt(key, value) {
     if (!activeFit) return;
     activeFit.data[key] = activeFit.data[key] === value ? null : value;
-    ui.fitTab = null;
+    if (key === 'skirt' && value === '트레인' && activeFit.data.skirt) { ui.fitSide = 'back'; ui.focus = 'full'; }
     snapshotFit();
-    saveDraftStorage();
     render();
   }
 
@@ -3730,40 +2707,36 @@
     if (!activeFit.data.line) { toast('라인을 먼저 골라요.'); return; }
     activeFit.data.beads = !activeFit.data.beads;
     snapshotFit();
-    saveDraftStorage();
     render();
   }
 
   function actSheetOpt(key, value) {
     if (!activeFit) return;
     activeFit.data[key] = activeFit.data[key] === value ? null : value;
+    if (key === 'neckline') activeFit.data.v050Top = null;
     snapshotFit();
-    saveDraftStorage();
     openSheet();
-    repaintSketches();
+    render();
   }
 
   function actSheetLight(value) {
     if (!activeFit) return;
     activeFit.data.lighting = activeFit.data.lighting === value ? null : value;
     snapshotFit();
-    saveDraftStorage();
     openSheet();
   }
 
   /* --------------------------------------------------------------- handlers */
   function onClick(e) {
-    if (e.target.closest) {
-      var evEl = e.target.closest('[data-ev]');
-      if (evEl && window.DRETOUR_SYNC) {
-        window.DRETOUR_SYNC.logEvent(evEl.getAttribute('data-shop-name'), evEl.getAttribute('data-ev'));
-      }
-    }
+    if (finishStroke) finishStroke();
     if (e.target.closest && e.target.closest('details')) return;
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
     var act = el.getAttribute('data-act');
 
+    if (activeFit && ['v50-fabric','v50-top','v50-overskirt','v50-detail','attr-opt'].includes(act)) {
+      activeFit.data.line ||= 'aline';
+    }
     switch (act) {
       case 'go': e.preventDefault(); go(el.getAttribute('data-href')); break;
       case 'back': e.preventDefault(); back(); break;
@@ -3781,67 +2754,43 @@
             }
           });
         } else {
-          setAuth('kakao');
-          go('#/tour');
-          toast('카카오 계정으로 시작했어요.');
+          toast('로그인을 시작할 수 없어요. 연결을 확인해 주세요.');
         }
         break;
       case 'auth-logout':
-        if (window.DRETOUR_SYNC) window.DRETOUR_SYNC.signOut();
-        setAuth('');
-        go('#/cover');
-        toast('로그아웃했어요.');
+        flushPendingSave();
+        if (db.tours.some(t=>t._dirty)) {
+          toast('기기 기록이 남아 있어요. 먼저 동기화해 주세요.');
+          manualSync();
+          break;
+        }
+        api.signOut().then(ok => {
+          if (ok) { setAuth(''); go('#/cover'); }
+          else toast('로그아웃하지 못했어요. 다시 시도해 주세요.');
+        });
         break;
-      case 'sync-now':
-        if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.getUser()) {
-          toast('서버와 동기화하고 있어요...');
-          window.DRETOUR_SYNC.pullAll().then(function (remoteTours) {
-            var cur = activeTour();
-            var localShopsCount = cur && cur.shops ? cur.shops.length : 0;
-            var remoteShopsCount = (remoteTours && remoteTours[0] && remoteTours[0].shops) ? remoteTours[0].shops.length : 0;
-            if (remoteTours && remoteTours.length > 0 && (remoteShopsCount > 0 || localShopsCount === 0)) {
-              db.tours = remoteTours.map(function (t) {
-                t.shops = (t.shops || []).map(normalizeShop);
-                return t;
-              });
-              db.activeTourId = db.tours[0].id;
-              saveNow(true);
-              render();
-              toast('계정 데이터를 불러왔어요.');
-            } else if (cur && localShopsCount > 0) {
-              window.DRETOUR_SYNC.pushTour(cur).then(function (ok) {
-                toast(ok ? '현재 기록을 계정에 저장했어요.' : '동기화에 실패했어요.');
-              });
-            } else {
-              toast('불러올 기록이 아직 없어요.');
-            }
-          });
+      case 'privacy':
+        showModal({title:'기록은 어디에 저장되나요?',
+          body:'게스트 기록과 작성 중인 임시 기록은 이 브라우저에 저장돼요. 카카오로 로그인하면 저장한 투어와 피팅 기록이 Supabase 계정 DB에도 동기화돼요. 게스트 기록은 직접 복사할 때만 계정으로 옮겨져요.<br><br>드레스는 메모 탭에서, 샵은 홈의 편집에서 삭제할 수 있어요. 계정 기록을 삭제했다면 동기화 완료를 확인해 주세요. 로그아웃 후에도 기기의 계정별 저장본은 남아요. 공용 기기에서는 로그아웃 후 사이트 데이터를 지워 주세요.',confirm:'확인',cancel:'닫기'});
+        break;
+      case 'export-notes': downloadNotes(); break;
+      case 'sync-now': manualSync(); break;
+      case 'import-guest': importTour(); break;
+      case 'import-previous': importTour(true); break;
+      case 'switch-tour':
+        if (db.tours.some(t=>t.id===el.dataset.id)) {
+          db.activeTourId = el.dataset.id;
+          if (persist()) go('#/tour');
         }
         break;
       case 'auth-guest':
-        if (!getAuth()) setAuth('guest');
+        if (!account) setAuth('guest');
         go('#/tour');
         break;
-      case 'quick-shop': {
-        var qn = el.getAttribute('data-name');
-        var hit = null;
-        for (var qi = 0; qi < SHOP_DB.length; qi++) {
-          if (SHOP_DB[qi].name === qn) { hit = SHOP_DB[qi]; break; }
-        }
-        if (hit) {
-          ui.pickedMeta = hit;
-          var tour = ensureActiveTour();
-          var order = tour.shops.length + 1;
-          var ns = makeShop(hit.name, order, hit);
-          tour.shops.push(ns);
-          tour.updatedAt = nowIso();
-          saveNow();
-          if (window.DRETOUR_SYNC) window.DRETOUR_SYNC.logEvent(ns.name, 'add_shop', { source: 'quick' });
-          ui.pickedMeta = null;
-          ui.justAddedId = ns.id;
-          render();
-          setTimeout(function () { ui.justAddedId = null; }, 1400);
-        }
+      case 'quick-shop':
+      case 'explore-add': {
+        var hit = SHOP_DB.find(s => s.name === el.dataset.name);
+        if (hit) addShop(hit);
         break;
       }
       case 'start': break;
@@ -3872,8 +2821,7 @@
       }
       case 'shop-sheet-open': openShopSheet(); break;
       case 'shop-sheet-close': closeShopSheet(); break;
-      case 'open-line-guide': openLineGuide(); break;
-      case 'open-tip': openTipModal(+el.getAttribute('data-tip')); break;
+
       case 'toggle-chk': {
         var cid = el.getAttribute('data-id');
         if (cid) {
@@ -3884,29 +2832,21 @@
         }
         break;
       }
-      case 'explore-add': {
-        var exName = el.getAttribute('data-name');
-        if (exName) {
-          var meta = lookupShop(exName);
-          var t = ensureTour();
-          if (t && !t.shops.some(function (s) { return s.name === exName; })) {
-            var newS = makeShop(exName, meta || null);
-            t.shops.push(newS);
-            saveNow();
-            if (window.DRETOUR_SYNC && window.DRETOUR_SYNC.isSignedIn()) window.DRETOUR_SYNC.logEvent('shop_add', exName);
-            toast(exName + '을 담았어요');
-            render();
-          }
-        }
-        break;
-      }
       case 'new-dress': go('#/fit/' + el.getAttribute('data-shop') + '/new'); break;
       case 'v50-tab':
         ui.drawMode = false;
         ui.fitTab = el.getAttribute('data-tab');
         render();
         break;
+      case 'delete-fit': deleteFit(); break;
+      case 'export-dress': exportDress(); break;
+      case 'color': ui.color = el.dataset.id; if (ui.tool === 'erase') ui.tool='pen'; render(); break;
+      case 'weight': ui.weight = +el.dataset.id; render(); break;
+      case 'mirror': ui.mirror = !ui.mirror; render(); break;
+      case 'face': ui.fitSide = el.dataset.id; render(); break;
+      case 'focus': ui.focus = el.dataset.id; render(); break;
       case 'toggle-draw':
+        if (!activeFit?.data.line) { ui.fitTab='line'; render(); toast('먼저 드레스 라인을 골라 주세요.'); break; }
         ui.drawMode = !ui.drawMode;
         render();
         break;
@@ -3917,27 +2857,28 @@
       case 'v50-fabric':
         if (activeFit) {
           activeFit.data.fabric = el.getAttribute('data-value');
-          if (activeFit.data.fabric === '레이스') activeFit.data.lace = true;
-          snapshotFit(); saveDraftStorage(); render();
+          if (!activeFit.data.v050Detail) activeFit.data.lace = false;
+          snapshotFit(); render();
         }
         break;
       case 'v50-top':
         if (activeFit) {
           activeFit.data.v050Top = el.getAttribute('data-id');
           activeFit.data.neckline = el.getAttribute('data-label');
-          snapshotFit(); saveDraftStorage(); render();
+          snapshotFit(); render();
         }
         break;
       case 'v50-overskirt':
         if (activeFit) {
           activeFit.data.overskirt = el.getAttribute('data-id');
-          snapshotFit(); saveDraftStorage(); render();
+          snapshotFit(); render();
         }
         break;
       case 'v50-detail':
         if (activeFit) {
           var did = el.getAttribute('data-id');
           if (did === 'beads_fine') {
+            activeFit.data.lace = false;
             activeFit.data.beads = true;
             activeFit.data.v050Detail = 'beads';
           } else {
@@ -3945,7 +2886,7 @@
             activeFit.data.v050Detail = did;
             activeFit.data.lace = (did === 'floral');
           }
-          snapshotFit(); saveDraftStorage(); render();
+          snapshotFit(); render();
         }
         break;
       case 'attr-tab': actAttrTab(el.getAttribute('data-tab')); break;
@@ -3968,7 +2909,10 @@
       case 'sheet-light': actSheetLight(el.getAttribute('data-value')); break;
       case 'sheet-next': actNextDress(); break;
       case 'retry-save':
-        if (ui.pending === 'next') actNextDress();
+        if (blocked) { toast('다른 탭을 닫고 새로고침해 주세요.'); break; }
+        if (ui.pending === 'save') actSaveDress();
+        else if (ui.pending === 'next') actNextDress();
+        else if (activeFit && !activeFit.dressId) saveDraftStorage();
         else if (saveNow()) { showSaveError(false); toast('저장했어요.'); }
         break;
       default: break;
@@ -3980,6 +2924,7 @@
     if (!t || !t.getAttribute) return;
 
     if (t.id === 'explore-search') {
+      if (e.type === 'change') return;
       ui.exploreQ = t.value;
       var listEl = document.querySelector('.explore-list');
       if (listEl) {
@@ -4020,6 +2965,11 @@
     if (t.id === 'extra') {
       if (!activeFit) return;
       activeFit.data.extra = parseMoney(t.value);
+      if (activeFit.data.extra > 2147483647) {
+        activeFit.data.extra = null;
+        t.value = '';
+        toast('추가금은 2,147,483,647원까지 기록할 수 있어요.');
+      }
       if (e.type === 'change') t.value = activeFit.data.extra == null ? '' : activeFit.data.extra.toLocaleString('ko-KR');
       snapshotFit();
       saveDraftStorage();
@@ -4059,6 +3009,10 @@
       shop.benefit.condition = t.value;
     } else if (field === 'deadline') {
       shop.benefit.deadline = t.value;
+      if (t.value) {
+        shop.benefit.deadlineDayOnly = false;
+        document.querySelector('[data-cond=deadlineDayOnly]').checked = false;
+      }
     } else if (field === 'deadlineDayOnly') {
       shop.benefit.deadlineDayOnly = !!t.checked;
       if (t.checked) {
@@ -4081,11 +3035,12 @@
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
   document.addEventListener('change', onInput);
-  window.addEventListener('dretour:v050-ready', function () {
-    if (activeFit) render();
-  });
-
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape' && document.querySelector('[data-modal="cancel"]')) {
+      document.querySelector('[data-modal="cancel"]').click(); return;
+    }
+    if (e.key === 'Escape' && ui.sheet) { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Escape' && ui.shopSheet) {
       e.preventDefault();
       closeShopSheet();
@@ -4120,60 +3075,41 @@
 
   window.addEventListener('hashchange', function () { render(); });
   window.addEventListener('pagehide', function () {
-    if (activeFit) snapshotFit();
+    if (finishStroke) finishStroke();
     flushPendingSave();
-    saveNow();
   });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) return;
-    if (activeFit) snapshotFit();
+    if (finishStroke) finishStroke();
     flushPendingSave();
   });
 
-  if (db.activeTourId && !db.tours.some(function (t) { return t.id === db.activeTourId; })) db.activeTourId = null;
-
-  loadSketchAssets();
-
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
-    });
+  window.addEventListener('online', () => { retries = 0; synchronize(true); });
+  window.addEventListener('offline', () => { if (account) setSync('offline'); });
+  window.addEventListener('dretour:profile', () => {
+    if (['my','tour','cover'].includes(currentRoute().name) && !ui.shopSheet) render();
+  });
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(()=>{});
   }
 
-  render();
-
-  if (window.DRETOUR_SYNC) {
-    window.DRETOUR_SYNC.start(function (user) {
-      if (!user) {
-        if (currentRoute().name === 'cover') render();
-        return;
+  // A pre-v21 Kakao cache used the same key as guests. Keep that cache
+  // separate from new guests without assigning its owner by guesswork.
+  try {
+    if (!localStorage.getItem('dretour.v1.scoped')) {
+      const raw = localStorage.getItem('dretour.v1');
+      if (getAuth() === 'kakao' && raw) {
+        localStorage.setItem('dretour.v1.legacy',raw);
+        localStorage.removeItem('dretour.v1');
       }
-      setAuth('kakao');
-      window.DRETOUR_SYNC.pullAll().then(function (remoteTours) {
-        var cur = activeTour();
-        var localShopsCount = cur && cur.shops ? cur.shops.length : 0;
-        var remoteShopsCount = (remoteTours && remoteTours[0] && remoteTours[0].shops) ? remoteTours[0].shops.length : 0;
-        if (remoteTours && remoteTours.length > 0 && (remoteShopsCount > 0 || localShopsCount === 0)) {
-          db.tours = remoteTours.map(function (t) {
-            t.shops = (t.shops || []).map(normalizeShop);
-            return t;
-          });
-          db.activeTourId = db.tours[0].id;
-          saveNow(true);
-        } else if (cur && localShopsCount > 0) {
-          window.DRETOUR_SYNC.pushTour(cur);
-        }
-        var pendingOAuth = false;
-        try {
-          pendingOAuth = sessionStorage.getItem('dretour.oauth_pending') === '1';
-          sessionStorage.removeItem('dretour.oauth_pending');
-        } catch (err) {}
-        if (pendingOAuth && (currentRoute().name === 'cover' || !location.hash || location.hash === '#/')) {
-          go('#/tour');
-        } else {
-          render();
-        }
-      });
-    });
+      localStorage.setItem('dretour.v1.scoped','1');
+    }
+  } catch {
+    if (getAuth() === 'kakao') {
+      document.getElementById('app').textContent = '이전 기록을 안전하게 옮길 공간이 부족해요. 기기 저장 공간을 확보한 뒤 다시 열어 주세요.';
+      return;
+    }
   }
+  if (api) api.start(sessionChanged);
+  else sessionChanged(null);
 })();

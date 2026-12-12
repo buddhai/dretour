@@ -26,12 +26,13 @@ export function patternSamples(from,to,spacing,carry=0) {
 
 export function renderInkStroke(s) {
   const color=normalizeInkColor(s.color),meta=inkMetadata(s);
+  if(!meta.brush && s.points.length===1) return `<circle cx="${s.points[0][0]}" cy="${s.points[0][1]}" r="${(meta.width||PEN_WIDTH)/2}" fill="${color}"/>`;
   if(!meta.brush)return `<polyline points="${s.points.map(([x,y])=>`${Number(x).toFixed(1)},${Number(y).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${meta.width||PEN_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>`;
   return `<g data-ink-brush="${meta.brush}">${s.points.map(([x,y])=>{
     // Position-based variation keeps surviving motifs unchanged after erasing.
     const seed=Math.abs(Math.round(x*10)*31+Math.round(y*10)*17);
-    if(meta.brush==='beads')return `<g transform="translate(${x} ${y})" fill="${color}" opacity=".8"><circle r="${meta.size*.1}"/>${seed%4===0?`<path d="M-2 0H2 M0-2V2" stroke="${color}" stroke-width=".3"/>`:''}</g>`;
-    return `<g transform="translate(${x} ${y}) rotate(${seed%180-90}) scale(${meta.size/14})" fill="none" stroke="${color}" stroke-width=".52" stroke-linecap="round"><path d="M0-2 C-8-10-11-2-5 1 C-13 5-6 11-1 5 C1 13 10 8 6 3 C14 1 10-8 4-4 Q2-10 0-2 Z M0-2 C-5-3-5 3-1 3 C4 6 6 0 2-1 Q-1-4-2 0"/><path d="M-4-4-1-1 M5-3 2 0 M6 5 2 2 M-4 6-1 3" stroke-width=".25"/></g>`;
+    if(meta.brush==='beads')return `<g transform="translate(${x} ${y})" fill="#fff" stroke="${color}" stroke-width=".45"><circle r="${meta.size*.11}"/><circle r="${meta.size*.06}" cx=".18" cy=".32" stroke="none" fill="${color}" opacity=".45"/>${seed%4===0?`<path d="M-2 0H2 M0-2V2" stroke="${color}" stroke-width=".3"/>`:''}</g>`;
+    return `<g transform="translate(${x} ${y}) rotate(${seed%180-90}) scale(${meta.size/14})" fill="white" fill-opacity=".8" stroke="${color}" stroke-width=".77" stroke-linecap="round"><path d="M0-2 C-8-10-11-2-5 1 C-13 5-6 11-1 5 C1 13 10 8 6 3 C14 1 10-8 4-4 Q2-10 0-2 Z M0-2 C-5-3-5 3-1 3 C4 6 6 0 2-1 Q-1-4-2 0"/><path d="M-4-4-1-1 M5-3 2 0 M6 5 2 2 M-4 6-1 3" stroke-width=".25"/></g>`;
   }).join('')}</g>`;
 }
 
@@ -73,11 +74,11 @@ function erasedInterval(a,b,from,to,r) {
   return intervals.length ? [Math.min(...intervals.map(v=>v[0])),Math.max(...intervals.map(v=>v[1]))] : null;
 }
 function cutStroke(stroke,from,to,r) {
-  if(['flower','beads'].includes(stroke.brush)) {
+  if(stroke.points.length===1||['flower','beads'].includes(stroke.brush)) {
     const dx=to[0]-from[0],dy=to[1]-from[1],length=dx*dx+dy*dy;
     const points=stroke.points.filter(p=>{
       const t=length?Math.max(0,Math.min(1,((p[0]-from[0])*dx+(p[1]-from[1])*dy)/length)):0;
-      return Math.hypot(p[0]-from[0]-t*dx,p[1]-from[1]-t*dy)>r+(stroke.size||10)/2;
+      return Math.hypot(p[0]-from[0]-t*dx,p[1]-from[1]-t*dy)>r+(stroke.brush ? stroke.size*.32 : 0);
     });
     return points.length===stroke.points.length?[stroke]:points.length?[{...stroke,points}]:[];
   }

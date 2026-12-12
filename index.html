@@ -5,16 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>드투어 DRÉTOUR · 오늘의 드레스 투어</title>
 <meta name="description" content="입어 본 드레스를 라인 도안에 남기고, 오늘 어느 샵으로 할지 고르는 드레스 투어 기록 앱.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="드투어">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 <div id="app" class="app"></div>
@@ -24,10 +23,9 @@
   <button type="button" data-act="retry-save">다시 시도</button>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-sync.js?v=20"></script>
-<script src="shops.js?v=20"></script>
-<script type="module" src="v050/bridge.mjs?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="supabase-sync.js?v=21"></script>
+<script src="shops.js?v=21"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

@@ -5,15 +5,21 @@ import { skirtSurface } from './skirt-geometry.mjs';
 
 // Hand-drafted fashion croquis. Coordinates stay 360 × 500 so existing pen marks survive.
 export const SKIRT_PATHS = Object.freeze({
+  empire: 'M164 183 Q180 186 196 183 C206 206 218 270 228 313 C242 383 264 432 279 465 Q276 475 253 472 Q237 479 222 476 Q201 484 178 480 Q164 484 139 477 Q124 481 107 474 Q87 476 81 467 C103 419 118 377 132 313 C142 270 154 206 164 183 Z',
   aline: 'M164 183 Q179 186 196 183 C205 208 213 238 227 279 C248 339 275 413 309 458 C313 464 305 469 291 466 C279 464 275 476 261 474 C249 472 247 470 237 476 C224 483 215 477 204 477 C189 476 186 486 171 482 C158 477 156 478 144 481 C129 485 122 475 110 476 C95 477 93 472 84 473 C72 474 61 474 55 469 C49 466 44 469 39 463 C75 417 101 344 124 281 C140 237 154 204 164 183 Z',
   ball: 'M164 183 Q180 187 196 183 C221 195 244 218 261 253 C286 305 304 379 326 438 C330 448 337 458 338 463 C330 469 318 467 309 469 C297 473 291 480 277 476 C264 470 257 480 244 479 C229 476 223 487 209 483 C194 478 185 483 173 485 C157 488 150 477 137 479 C123 482 115 484 103 478 C91 473 84 479 74 474 C61 468 56 476 43 472 C34 468 26 471 21 464 C32 443 37 419 45 396 C62 343 77 287 98 248 C119 211 143 190 164 183 Z',
   mermaid: 'M164 183 Q180 186 196 183 C201 200 211 215 212 237 C214 266 202 298 201 324 C201 356 213 388 233 413 C249 433 265 448 282 455 C292 460 299 461 302 466 C298 471 286 470 277 473 C267 477 260 471 250 476 C239 484 228 477 217 479 C202 482 196 489 181 484 C170 478 164 479 154 483 C141 489 132 480 122 480 C107 479 104 477 95 480 C84 483 78 475 70 474 C57 474 51 477 45 470 C41 465 52 461 61 457 C83 448 105 423 124 396 C145 367 158 343 158 318 C158 289 147 266 148 239 C147 217 158 198 164 183 Z',
   trumpet: 'M164 183 Q180 186 196 183 C202 202 211 220 212 240 C213 262 207 282 209 299 C213 330 229 358 245 388 C263 421 286 447 308 461 C316 467 299 472 290 470 C277 468 273 480 259 476 C246 473 244 482 229 481 C216 477 208 487 193 483 C180 479 175 485 161 483 C146 481 139 477 129 481 C113 485 104 473 94 475 C79 478 74 472 63 473 C52 473 45 471 42 466 C63 452 84 425 104 393 C125 357 145 325 150 297 C153 276 147 260 148 239 C148 218 158 200 164 183 Z',
   slim: 'M164 183 Q180 186 196 183 C202 201 212 219 213 240 C213 263 207 291 208 321 C209 367 214 421 224 458 C225 463 232 467 232 472 C225 478 215 473 208 475 C199 478 192 483 181 479 C171 475 165 481 154 478 C145 475 139 479 130 475 C125 472 128 467 130 461 C141 416 145 365 146 321 C147 288 146 264 148 239 C148 217 158 200 164 183 Z',
 });
+function empireWaist(fill){
+  const panel='M154 143 Q180 151 206 143 C207 174 211 209 218 263 Q180 315 142 263 C149 211 153 176 154 143Z';
+  return p(panel,`fill="${fill}"`) + line('M154 143 Q180 151 206 143 L206 150 Q180 158 154 150Z M154 150 Q152 198 142 263 M206 150 Q208 198 218 263',.65,.8)
+    + Array.from({length:9},(_,i)=>line(`M${156+6*i} 152 Q${156+6*i} 196 ${144+9*i} ${255+i%3*40}`,.48,.33)).join('');
+}
 function skirtShape(dress){
  if(dress.sketchVersion!==2)return SKIRT_PATHS[dress.line]||SKIRT_PATHS.aline;
- if(dress.line==='aline')return SKIRT_PATHS.ball;
+
  if(dress.line==='ball')return 'M164 183 Q180 187 196 183 C235 191 277 229 301 279 C325 330 334 407 340 451 C342 459 346 464 341 468 C330 475 319 469 308 476 C295 483 282 475 269 481 C255 487 243 479 230 485 C215 491 199 483 185 488 C169 493 156 482 143 486 C128 489 118 479 105 482 C89 485 80 474 68 478 C52 483 43 474 32 476 C19 478 12 471 16 463 C23 421 31 344 57 287 C80 234 124 193 164 183 Z';
  return SKIRT_PATHS[dress.line]||SKIRT_PATHS.aline;
 }
@@ -240,7 +246,7 @@ function sheenStudy(dress) {
   return `<g data-sheen="${dress.sheen}">${paths.slice(0,4).map((d,i)=>p(d,`fill="none" stroke="${matte?'#fff':i%2?'#fff':'#6e6b67'}" stroke-width="${matte?10:glossy?12:5}" opacity="${matte?.38:glossy?.34:.15}"`)).join('')}${!matte?paths.slice(0,4).map(d=>p(d,'fill="none" stroke="white" stroke-width="3.2" opacity=".9" transform="translate(3 0)"')).join(''):''}</g>`;
 }
 function clothFolds(dress){
- const source=dress.sketchVersion===2&&dress.line==='aline'?'ball':dress.line;
+ const source=dress.line==='empire'?'aline':dress.line;
  return ((dress.fabric==='satin'?satinFolds:folds)[source]||folds.aline).map(d=>dress.sketchVersion===2?fitSkirtPath(d,dress,source):volumePath(d,dress));
 }
 function connectedLace(region,dress){
@@ -454,7 +460,7 @@ export function renderDressSVG(dress = {}, {className='',annotatable=false,ariaL
     ${dress.top!=='illusion'?topTreatment(dress.top,back,fill):''}
     ${dress.detail==='waistflower'?sprig(170,184,.55,-40,dress.sketchVersion===2)+sprig(184,183,.68,25,dress.sketchVersion===2)+sprig(194,188,.38,80,dress.sketchVersion===2):''}
     ${dress.top==='longsleeve'?`<g clip-path="url(#${ids.sleeves})" opacity=".4">${sprig(127,143,.75,-10)}${sprig(117,190,.65,-10)}${sprig(233,143,.75,10)}${sprig(243,190,.65,10)}</g>`:''}
-    ${pencilStroke(skirt,.68,.86)}${line('M164 183 Q180 187 196 183',.56,.9)}
+    ${pencilStroke(skirt,.68,.86)}${dress.line==='empire' ? empireWaist(fill) : line('M164 183 Q180 187 196 183',.56,.9)}
     </g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sketchViewport(framing).join(' ')}" class="${esc(className)}" role="img" aria-label="${esc(ariaLabel)}" data-drawing="dress" data-side="${back?'back':'front'}" ${annotatable?'style="touch-action:none"':''}>
     <defs>${master?.defs||''}${dress.sketchVersion===2?depthDefinitions(ids):''}<clipPath id="${ids.skirt}">${p(skirt)}</clipPath><clipPath id="${ids.bodice}">${p(top)}</clipPath><clipPath id="${ids.sleeves}">${sleeves.map(d=>p(d)).join('')}</clipPath><clipPath id="${ids.upper}"><rect x="120" y="90" width="120" height="51"/></clipPath><clipPath id="${ids.hem}">${dress.sketchVersion===2?p(clothSurface(dress).mapPath('M0 410 H360 V500 H0 Z')):'<rect x="0" y="410" width="360" height="90"/>'}</clipPath></defs>

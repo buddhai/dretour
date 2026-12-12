@@ -1,3 +1,4 @@
+import * as studio from './studio.mjs';
 import {
   renderDressSVG,
   renderDressSheetSVG,
@@ -6,9 +7,10 @@ import {
   sketchViewport,
   SKIRT_PATHS,
   TOP_PATHS
-} from './dress-2d-refined.mjs?v=17';
+} from './dress-2d-refined.mjs';
 
 window.DRETOUR_V050 = {
+  ...studio,
   renderDressSVG: renderDressSVG,
   renderDressSheetSVG: renderDressSheetSVG,
   renderLineIcon: renderLineIcon,
