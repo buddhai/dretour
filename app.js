@@ -705,7 +705,7 @@
       '</header>' +
       '<div class="cover-copy">' +
         '<p class="cover-kicker">BRIDAL FITTING NOTE</p>' +
-        '<h1 class="cover-title">입어 본 드레스를<br>도안에 남기세요.</h1>' +
+        '<h1 class="cover-title">드레스 투어 노트</h1>' +
         '<p class="cover-sub">피팅 스케치부터 드레스샵 비교까지</p>' +
       '</div>' +
       '<div class="cover-visual" aria-hidden="true">' +
